@@ -13,7 +13,7 @@
     # Pinned to the v0.4.0 release tag: this view and the module it
     # renders are released in lockstep, so the module built here is the
     # release the package manager resolves.
-    chat_module.url = "github:logos-co/logos-chat-module/f7fbf406047dd5d35f77f68a4f0a973ea298e1f1";
+    chat_module.url = "github:logos-co/logos-chat-module/1e47ddce843b5ff387c4c441d432803ba34c5f20";
     # Follow chat_module's delivery pin, so both build against the same
     # delivery module.
     logos-delivery-module.follows = "chat_module/logos-delivery-module";

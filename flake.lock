@@ -6,17 +6,17 @@
         "logos-module-builder": "logos-module-builder_20"
       },
       "locked": {
-        "lastModified": 1796047446,
+        "lastModified": 1796048910,
         "narHash": "sha256-Iizd0NIBadHLonkZ+pqLT0NJNSaS+1nF5GYPrA9R5wc=",
         "owner": "logos-co",
         "repo": "logos-chat-module",
-        "rev": "f7fbf406047dd5d35f77f68a4f0a973ea298e1f1",
+        "rev": "1e47ddce843b5ff387c4c441d432803ba34c5f20",
         "type": "github"
       },
       "original": {
         "owner": "logos-co",
         "repo": "logos-chat-module",
-        "rev": "f7fbf406047dd5d35f77f68a4f0a973ea298e1f1",
+        "rev": "1e47ddce843b5ff387c4c441d432803ba34c5f20",
         "type": "github"
       }
     },
