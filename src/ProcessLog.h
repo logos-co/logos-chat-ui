@@ -7,8 +7,8 @@
 // of its own.
 //
 // Process-global, because a Qt message handler is. Installing one from a plugin
-// is safe here and nowhere else: a view module gets its own host process and this
-// plugin is the only thing in it.
+// is safe here and nowhere else: a core module gets its own host process and
+// this plugin is the only thing in it.
 //
 // install() and openIn() are separate because the directory is not known until
 // later in startup; lines are held in memory in between, capped, and flushed in

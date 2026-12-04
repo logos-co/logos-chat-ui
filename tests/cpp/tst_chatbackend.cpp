@@ -1,3 +1,4 @@
+#include <QCoreApplication>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -7,11 +8,28 @@
 #include "Identity.h"
 #include "logos_sdk.h"
 
+// What the generated provider does on load: the modules, then the context,
+// which fires onContextReady().
+static void wire(ChatBackend& backend, LogosModules& modules)
+{
+    backend._logosCoreSetLogosModulesPtr_(&modules);
+    backend._logosCoreSetContext_({}, {}, {});
+}
+
+// The load, then the host's event loop's first turn, which runs the module's
+// first calls.
+static void load(ChatBackend& backend, LogosModules& modules)
+{
+    wire(backend, modules);
+    QCoreApplication::processEvents();
+}
+
 class TestChatBackend : public QObject
 {
     Q_OBJECT
 
 private slots:
+    void callsTheModuleOnlyAfterSetUpReturns();
     void showsTheAddressWhileDeliveryIsComingUp();
     void showsTheAddressWhenDeliveryComesUpDuringTheFirstSnapshot();
     void reportsTheNodeDeliveryCameUpOn();
@@ -58,13 +76,28 @@ void TestChatBackend::place(LogosModules& modules) const
     modules.chat_module.logPath = m_logs.filePath(QStringLiteral("chat_module_20260921_120000.log"));
 }
 
+// The context is handed over inside the module's setUp, before its view channel
+// is published, so the module's first, blocking calls wait for the event loop.
+void TestChatBackend::callsTheModuleOnlyAfterSetUpReturns()
+{
+    LogosModules modules;
+    place(modules);
+
+    ChatBackend backend;
+    wire(backend, modules);
+
+    QCOMPARE(modules.chat_module.initCalls, 0);
+    QCOMPARE(backend.chatStatus(), ChatBackendSimpleSource::Initialising);
+    QTRY_COMPARE_WITH_TIMEOUT(modules.chat_module.initCalls, 1, 1000);
+}
+
 void TestChatBackend::showsTheAddressWhileDeliveryIsComingUp()
 {
     LogosModules modules;
     place(modules);
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
 
     QCOMPARE(backend.chatStatus(), ChatBackendSimpleSource::Initialising);
     QTRY_COMPARE_WITH_TIMEOUT(backend.myAddress(), modules.chat_module.address, 1000);
@@ -77,7 +110,7 @@ void TestChatBackend::showsTheAddressWhenDeliveryComesUpDuringTheFirstSnapshot()
     modules.chat_module.whileListingConversations = [&modules] { modules.chat_module.goOnline(); };
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
 
     QCOMPARE(backend.chatStatus(), ChatBackendSimpleSource::Online);
     QTRY_COMPARE_WITH_TIMEOUT(backend.myAddress(), modules.chat_module.address, 1000);
@@ -89,7 +122,7 @@ void TestChatBackend::reportsTheNodeDeliveryCameUpOn()
     place(modules);
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     QCOMPARE(backend.deliveryAdopted(), false);
 
     modules.chat_module.deliveryAdopted = true;
@@ -110,7 +143,7 @@ void TestChatBackend::readsTheNodeFromStatusWhenAlreadyOnline()
     modules.chat_module.deliveryAdopted = true;
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
 
     QCOMPARE(backend.deliveryAdopted(), true);
 }
@@ -123,7 +156,7 @@ void TestChatBackend::asksForThePresetTheEnvironmentNames()
 
     qputenv("LOGOS_CHAT_DELIVERY_PRESET", "logos.dev");
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     qunsetenv("LOGOS_CHAT_DELIVERY_PRESET");
 
     QCOMPARE(modules.chat_module.initialisedPreset, QStringLiteral("logos.dev"));
@@ -148,7 +181,7 @@ void TestChatBackend::marksAConversationFromAPreviousSession()
     modules.chat_module.conversations = { live, kept };
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
 
     const QAbstractItemModel* model = backend.conversationModel();
     QCOMPARE(model->rowCount(), 2);
@@ -181,7 +214,7 @@ void TestChatBackend::listsAPreviousSessionAfterThisOne()
     modules.chat_module.conversations = { kept, live };
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
 
     const QAbstractItemModel* model = backend.conversationModel();
     QCOMPARE(model->rowCount(), 2);
@@ -202,7 +235,7 @@ void TestChatBackend::previewsAMultiLineMessageOnOneLine()
     modules.chat_module.conversations = { convo };
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
 
     const QAbstractItemModel* model = backend.conversationModel();
     QCOMPARE(model->data(model->index(0, 0), ConversationListModel::PreviewRole).toString(),
@@ -222,7 +255,7 @@ void TestChatBackend::namesAGroupOnOneLine()
     modules.chat_module.conversations = { convo };
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     backend.selectConversation(QStringLiteral("group"));
 
     const QAbstractItemModel* model = backend.conversationModel();
@@ -248,7 +281,7 @@ void TestChatBackend::showsAGroupsProtocol()
     modules.chat_module.conversations = { group, kept };
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
 
     backend.selectConversation(QStringLiteral("group"));
     QCOMPARE(backend.currentProtocol(), QStringLiteral("GroupV3"));
@@ -276,7 +309,7 @@ void TestChatBackend::marksASentMessageDelivered()
     modules.chat_module.messages = { held };
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     backend.selectConversation(QStringLiteral("group"));
     const QAbstractItemModel* model = backend.messageModel();
     const auto delivered = [model](int row) {
@@ -325,7 +358,7 @@ void TestChatBackend::startsANewRunForAnotherSenderWithTheSameShortAddress()
                                      received(kPax, QStringLiteral("hey"), 2000) };
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     backend.selectConversation(QStringLiteral("group"));
     const QAbstractItemModel* model = backend.messageModel();
     const auto data = [model](int row, int role) { return model->data(model->index(row, 0), role); };
@@ -348,7 +381,7 @@ void TestChatBackend::keepsTheSameWordsFromTwoSenders()
     modules.chat_module.conversations = { group };
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     backend.selectConversation(QStringLiteral("group"));
     for (const QString& sender : { kRaya, kPax })
         modules.chat_module.emitEvent(QStringLiteral("message_received"),
@@ -381,7 +414,7 @@ void TestChatBackend::titlesADirectConversationAfterItsPeer()
     modules.chat_module.displayNames.insert(kRaya, QStringLiteral("Raya"));
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     const QAbstractItemModel* model = backend.conversationModel();
     const auto data = [model](int role) { return model->data(model->index(0, 0), role); };
     QTRY_COMPARE_WITH_TIMEOUT(data(ConversationListModel::DisplayNameRole).toString(), QStringLiteral("Raya"), 1000);
@@ -412,7 +445,7 @@ void TestChatBackend::titlesADirectConversationWithoutANameByItsPeer()
     modules.chat_module.conversations = { named, invite };
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     const QAbstractItemModel* model = backend.conversationModel();
     const auto title = [model](int row) {
         return model->data(model->index(row, 0), ConversationListModel::DisplayNameRole).toString();
@@ -444,7 +477,7 @@ void TestChatBackend::namesTheSendersOfAThread()
     modules.chat_module.displayNames.insert(modules.chat_module.address, QStringLiteral("Saro"));
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     backend.selectConversation(QStringLiteral("group"));
     const QAbstractItemModel* model = backend.messageModel();
     const auto name = [model](int row) {
@@ -481,7 +514,7 @@ void TestChatBackend::namesTheRosterAndThisAccount()
     modules.chat_module.displayNames.insert(kRaya, QStringLiteral("Raya"));
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     QTRY_COMPARE_WITH_TIMEOUT(backend.myAccountName(), QStringLiteral("Saro"), 1000);
 
     backend.selectConversation(QStringLiteral("group"));
@@ -504,7 +537,7 @@ void TestChatBackend::savesThisAccountsName()
     LogosModules modules;
     place(modules);
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     QTRY_COMPARE_WITH_TIMEOUT(backend.myAddress(), modules.chat_module.address, 1000);
     QSignalSpy saved(&backend, &ChatBackend::myAccountNameSaved);
 
@@ -523,7 +556,7 @@ void TestChatBackend::showsWhyANameWasRefused()
     LogosModules modules;
     place(modules);
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     QTRY_COMPARE_WITH_TIMEOUT(backend.myAddress(), modules.chat_module.address, 1000);
     QSignalSpy saved(&backend, &ChatBackend::myAccountNameSaved);
     const QString tooLong = QStringLiteral("a display name is limited to 64 bytes of UTF-8, and this one is 66");
@@ -552,7 +585,7 @@ void TestChatBackend::keepsANameWhenAReadFails()
     modules.chat_module.displayNames.insert(kRaya, QStringLiteral("Raya"));
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     backend.selectConversation(QStringLiteral("dm"));
     QTRY_COMPARE_WITH_TIMEOUT(backend.currentDisplayName(), QStringLiteral("Raya"), 1000);
 
@@ -575,7 +608,7 @@ void TestChatBackend::reportsAMultiLineFailureOnOneLine()
         QStringLiteral("server returned status 503: <html>\n<body>busy</body>\n</html>");
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     QSignalSpy reported(&backend, &ChatBackend::error);
     backend.createConversation(QStringLiteral("peer"));
 
@@ -594,7 +627,7 @@ void TestChatBackend::createsAConversationWhileDeliveryIsOffline()
     modules.chat_module.deliveryState = QStringLiteral("online");
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     QSignalSpy reported(&backend, &ChatBackend::error);
     modules.chat_module.goOffline();
     QCOMPARE(backend.chatStatus(), ChatBackendSimpleSource::Offline);
@@ -613,7 +646,7 @@ void TestChatBackend::addsEveryMemberInOneCall()
     modules.chat_module.deliveryState = QStringLiteral("online");
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     QSignalSpy reported(&backend, &ChatBackend::error);
 
     const QStringList addresses{ QStringLiteral("raya-address"), QStringLiteral("pax-address") };
@@ -630,7 +663,7 @@ void TestChatBackend::refusesAnAddNamingNoOne()
     modules.chat_module.deliveryState = QStringLiteral("online");
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     QSignalSpy reported(&backend, &ChatBackend::error);
 
     backend.addGroupMembers(QStringLiteral("group"), {});
@@ -647,7 +680,7 @@ void TestChatBackend::countsANewConversationsFirstMessageOnce()
     LogosModules modules;
     place(modules);
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     const QAbstractItemModel* model = backend.conversationModel();
     const auto unread = [model] {
         return model->data(model->index(0, 0), ConversationListModel::UnreadCountRole).toInt();
@@ -672,7 +705,7 @@ void TestChatBackend::leavesTheModuleRunningWhenTheViewCloses()
     place(modules);
     {
         ChatBackend backend;
-        backend._logosCoreSetLogosModulesPtr_(&modules);
+        load(backend, modules);
         QTRY_COMPARE_WITH_TIMEOUT(backend.myAddress(), modules.chat_module.address, 1000);
     }
 
@@ -711,7 +744,7 @@ void TestChatBackend::showsAGroupsDebugDataThisAccountFirst()
     };
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     QTRY_COMPARE_WITH_TIMEOUT(backend.myAddress(), modules.chat_module.address, 1000);
     backend.selectConversation(QStringLiteral("group"));
     backend.refreshDebugData();
@@ -757,7 +790,7 @@ void TestChatBackend::readsTheDebugDataAgainOnlyWhileShown()
     modules.chat_module.debugData = QVariantMap{{QStringLiteral("epoch"), 4}};
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     backend.selectConversation(QStringLiteral("group"));
     const QVariantList sent = {QStringLiteral("group"), QStringLiteral("hi"), 1, QStringLiteral("m1")};
     modules.chat_module.emitEvent(QStringLiteral("message_sent"), sent);
@@ -807,7 +840,7 @@ void TestChatBackend::loadsTheConversationSelectedWhileAReloadReadsMessages()
     modules.chat_module.messages = { received(kRaya, QStringLiteral("in first"), 1000) };
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     QTRY_COMPARE_WITH_TIMEOUT(backend.myAddress(), modules.chat_module.address, 1000);
     backend.selectConversation(QStringLiteral("first"));
 
@@ -839,7 +872,7 @@ void TestChatBackend::loadsTheConversationSelectedWhileAReloadReadsMembers()
     modules.chat_module.messages = { received(kRaya, QStringLiteral("in first"), 1000) };
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     QTRY_COMPARE_WITH_TIMEOUT(backend.myAddress(), modules.chat_module.address, 1000);
     backend.selectConversation(QStringLiteral("first"));
 
@@ -867,7 +900,7 @@ void TestChatBackend::keepsTheNewerThreadWhenAReloadIsRetried()
     modules.chat_module.messages = { received(kRaya, QStringLiteral("first"), 1000) };
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     QTRY_COMPARE_WITH_TIMEOUT(backend.myAddress(), modules.chat_module.address, 1000);
     backend.selectConversation(QStringLiteral("group"));
 
@@ -897,7 +930,7 @@ void TestChatBackend::loadsNothingForAConversationDeletedWhileLoading()
     modules.chat_module.messages = { received(kRaya, QStringLiteral("hi"), 1000) };
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     QTRY_COMPARE_WITH_TIMEOUT(backend.myAddress(), modules.chat_module.address, 1000);
     modules.chat_module.whileReadingMessages = [&modules] {
         modules.chat_module.emitEvent(QStringLiteral("conversation_deleted"), { QStringLiteral("group") });
@@ -919,7 +952,7 @@ void TestChatBackend::listsTheMembersOfTheConversationSelectedDuringTheirRead()
     modules.chat_module.members = { { kRaya, false } };
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     QTRY_COMPARE_WITH_TIMEOUT(backend.myAddress(), modules.chat_module.address, 1000);
     bool selected = false;
     modules.chat_module.whileListingMembers = [&] {
@@ -945,7 +978,7 @@ void TestChatBackend::keepsTheMembersThatChangedDuringARead()
     modules.chat_module.members = { { kRaya, false } };
 
     ChatBackend backend;
-    backend._logosCoreSetLogosModulesPtr_(&modules);
+    load(backend, modules);
     QTRY_COMPARE_WITH_TIMEOUT(backend.myAddress(), modules.chat_module.address, 1000);
     backend.selectConversation(QStringLiteral("group"));
     QCOMPARE(backend.memberModel()->rowCount(), 1);

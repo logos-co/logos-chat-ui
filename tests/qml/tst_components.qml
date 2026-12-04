@@ -1963,6 +1963,28 @@ Item {
             compare(rows.length, 2, "the chat module kept the other two");
         }
 
+        // A panel too short for what heads the runs scrolls, so the folder and
+        // the runs can still be reached.
+        function test_sessionLogsViewScrollsWhenShort() {
+            const logs = createTemporaryObject(sessionLogsViewC, testRoot, {
+                height: 120
+            });
+            logs.page = 1;
+            logs.caveatExpanded = true;
+            waitForRendering(logs);
+            const dir = findField(logs, "logDirRow");
+            let scroller = null;
+            for (let it = dir.parent; it && !scroller; it = it.parent) {
+                if (it.contentY !== undefined)
+                    scroller = it;
+            }
+            verify(scroller, "the page scrolls");
+            scroller.contentY = Math.min(dir.mapToItem(scroller.contentItem, 0, 0).y, scroller.contentHeight - scroller.height);
+            waitForRendering(logs);
+            const y = dir.mapToItem(logs, 0, 0).y;
+            verify(y >= 0 && y + dir.height <= logs.height + 1, "the folder comes into view, at " + y);
+        }
+
         // A writer with no file of its own says why rather than being absent.
         function test_sessionLogsViewExplainsTheWriterWithNoFile() {
             const logs = createTemporaryObject(sessionLogsViewC, testRoot);
@@ -2009,6 +2031,53 @@ Item {
             logs.caveatExpanded = true;
             verify(caveat.text.length > oneLine.length, "asking spells it out");
             verify(!toggle.visible, "and the offer goes away");
+        }
+
+        // Copy JSON never sits over the JSON: beside its widest line where it
+        // fits, otherwise above it.
+        function test_devToolsPanelKeepsCopyJsonClearOfTheJson_data() {
+            return [
+                {
+                    tag: "wide",
+                    width: 1000
+                },
+                {
+                    tag: "phone",
+                    width: 360
+                }
+            ];
+        }
+
+        function test_devToolsPanelKeepsCopyJsonClearOfTheJson(data) {
+            const panel = createTemporaryObject(devToolsPanelC, testRoot, {
+                width: data.width,
+                debugData: {
+                    readAt: "12:41:07",
+                    json: "{\n  \"epoch_fingerprint\": \"a2434d2747f3f5c1a2434d2747f3f5c1\"\n}\n"
+                }
+            });
+            panel.currentTab = 3;
+            waitForRendering(panel);
+            const json = findField(panel, "debugJson");
+            const copy = findField(panel, "copyJsonButton");
+            const j = json.mapToItem(panel, 0, 0), c = copy.mapToItem(panel, 0, 0);
+            const beside = j.x + json.implicitWidth <= c.x;
+            const below = j.y >= c.y + copy.height;
+            verify(beside || below, "the JSON at " + JSON.stringify(j) + " clear of the button at " + JSON.stringify(c));
+        }
+
+        // A long name gives way at 240 px rather than pushing the read time
+        // and Refresh onto a line of their own.
+        function test_devToolsPanelCapsALongConversationName() {
+            const panel = createTemporaryObject(devToolsPanelC, testRoot, {
+                width: 1000,
+                conversationName: "A group whose name is far too long to sit beside the tabs whole"
+            });
+            panel.currentTab = 2;
+            waitForRendering(panel);
+            const name = findField(panel, "debugConversationName");
+            verify(name.width <= 240, "the name at most 240 px, not " + name.width);
+            verify(name.truncated, "and elided");
         }
 
         // The conversation's name, the read time and Refresh are about the open
