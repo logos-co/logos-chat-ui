@@ -7298,6 +7298,23 @@
         "type": "github"
       }
     },
+    "logos-design-system_24": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796332674,
+        "narHash": "sha256-q0e0gj6ip2kfqSoLf8E2vwDCR99/dwwhV1fPVgKmAOc=",
+        "owner": "logos-co",
+        "repo": "logos-design-system",
+        "rev": "c607f4fcf3ad7396eb5a263fe420e46ce638e5ca",
+        "type": "github"
+      },
+      "original": {
+        "owner": "logos-co",
+        "repo": "logos-design-system",
+        "rev": "c607f4fcf3ad7396eb5a263fe420e46ce638e5ca",
+        "type": "github"
+      }
+    },
     "logos-design-system_3": {
       "inputs": {
         "logos-nix": "logos-nix_37",
@@ -105343,6 +105360,7 @@
           "chat_module",
           "logos-delivery-module"
         ],
+        "logos-design-system": "logos-design-system_24",
         "logos-module-builder": "logos-module-builder_24"
       }
     },

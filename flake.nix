@@ -18,9 +18,16 @@
     # Follow chat_module's delivery pin, so both build against the same
     # delivery module.
     logos-delivery-module.follows = "chat_module/logos-delivery-module";
+    # The design system the scenes and the QML checks run on, since the
+    # builder no longer carries one: the one the view is laid out for. On an
+    # older one (Basecamp 0.4.0's) the view still loads, with its cards touching.
+    logos-design-system = {
+      url = "github:logos-co/logos-design-system/c607f4fcf3ad7396eb5a263fe420e46ce638e5ca";
+      flake = false;
+    };
   };
 
-  outputs = inputs@{ logos-module-builder, logos-delivery-module, ... }:
+  outputs = inputs@{ logos-module-builder, logos-delivery-module, logos-design-system, ... }:
     let
       base = logos-module-builder.lib.mkLogosQmlModule {
         src = ./.;
@@ -130,7 +137,7 @@
                   -input "${./.}/tests/scenes" \
                   -import "${./.}/src/qml" \
                   -import "${./.}/tests/scenes/mocks" \
-                  -import "${logos-module-builder.inputs.logos-design-system}/src/qml" \
+                  -import "${logos-design-system}/src/qml" \
                   -import "${qml}/${pkgs.qt6.qtbase.qtQmlPrefix}"
             '';
           };
@@ -147,7 +154,7 @@
         let pkgs = import nixpkgs { inherit system; };
         in pkgs.mkShell {
           packages = with pkgs; [ qt6.qtbase qt6.qtdeclarative qt6.qtremoteobjects cmake ninja nodejs imagemagick ];
-          LOGOS_DESIGN_SYSTEM_QML = "${logos-module-builder.inputs.logos-design-system}/src/qml";
+          LOGOS_DESIGN_SYSTEM_QML = "${logos-design-system}/src/qml";
           QT_QML_DIR = "${pkgs.qt6.qtdeclarative}/${pkgs.qt6.qtbase.qtQmlPrefix}";
         };
     in

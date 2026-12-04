@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 
 const root = process.env.LOGOS_QT_MCP || new URL("../result-mcp", import.meta.url).pathname;
 const { test, run } = await import(resolve(root, "test-framework/framework.mjs"));
+const { evalOnView } = await import("./lib/chat-view.mjs");
 
 const APP = "chat_ui";
 const BACKEND = `${APP}_backend`;
@@ -17,20 +18,10 @@ function sessionLog() {
   return readFileSync(join(logs, file), "utf8");
 }
 
-// Evaluated in the context of the object, so the view's ids resolve. The view's
-// root is found by its own property: it sets no objectName.
-async function evalOn(app, property, expression) {
-  const match = ((await app.findByProperty(property)).matches ?? [])[0];
-  if (!match) throw new Error(`no object with ${property}`);
-  const res = await app.inspector.send("evaluate", { objectId: match.id, expression });
-  if (res.error) throw new Error(res.error);
-  return res.result;
-}
-
 test("backend module: the view shows the backend's answer from chat_module", async (app) => {
   let v;
   await app.waitFor(async () => {
-    v = await evalOn(app, "pendingSelection", "store.backend.myAddress");
+    v = await evalOnView(app, "store.backend.myAddress");
     if (!(v && v.length > 0)) throw new Error(`store.backend.myAddress: ${v}`);
   }, { timeout: 60000, interval: 500, description: "the backend to reach chat_module" });
 });

@@ -8,7 +8,7 @@ else()
 endif()
 
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/metadata.json" METADATA_JSON)
-string(JSON MODULE_NAME GET ${METADATA_JSON} name)
+string(JSON MODULE_NAME GET "${METADATA_JSON}" name)
 
 logos_module(
     NAME ${MODULE_NAME}

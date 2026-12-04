@@ -26,6 +26,9 @@ Rectangle {
     // The protocol the conversation runs ("GroupV3"); empty while unknown.
     property string protocol: ""
 
+    // Whether it has a ✕ of its own.
+    property bool closable: true
+
     signal closeRequested
 
     // The roster's size with outstanding invitations named separately: an
@@ -67,6 +70,7 @@ Rectangle {
             ChatIconButton {
                 id: closeButton
                 objectName: "closeDetailsButton"
+                visible: root.closable
                 size: 24
                 iconSize: 12
                 iconSource: Qt.resolvedUrl("icons/close.png")

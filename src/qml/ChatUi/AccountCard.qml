@@ -277,8 +277,8 @@ Rectangle {
                     visible: root.unseenErrors > 0
                     anchors.right: parent.right
                     anchors.top: parent.top
-                    anchors.rightMargin: -4
-                    anchors.topMargin: -4
+                    anchors.rightMargin: -Theme.spacing.tiny
+                    anchors.topMargin: -Theme.spacing.tiny
                     width: Math.max(15, badgeLabel.implicitWidth + 8)
                     height: 15
                     radius: Theme.spacing.radiusPill
@@ -368,13 +368,15 @@ Rectangle {
         Rectangle {
             visible: root.address !== ""
             Layout.fillWidth: true
-            implicitHeight: 28
+            // Taller where the copy button is a touch target.
+            implicitHeight: Math.max(28, addressRow.implicitHeight)
             radius: Theme.spacing.radiusMedium
             color: Theme.palette.backgroundMuted
             border.width: 1
             border.color: Theme.palette.borderSubtle
 
             RowLayout {
+                id: addressRow
                 anchors.fill: parent
                 anchors.leftMargin: Theme.spacing.small
                 anchors.rightMargin: Theme.spacing.tiny

@@ -43,6 +43,9 @@ Rectangle {
 
     implicitWidth: 280
     implicitHeight: 400
+    // Its header, one member (or the note that there are none) and Add
+    // members: what a squeezed roster keeps.
+    readonly property real compactHeight: 2 * Theme.spacing.medium + 3 * Theme.spacing.small + Theme.spacing.tiny + header.height + (memberList.count > 0 ? memberList.contentHeight / memberList.count : emptyState.implicitHeight) + rule.height + addButton.height
     radius: Theme.spacing.radiusXlarge
     color: Theme.palette.backgroundTertiary
     border.width: 1
@@ -98,6 +101,7 @@ Rectangle {
         spacing: Theme.spacing.small
 
         PanelHeader {
+            id: header
             Layout.fillWidth: true
             title: qsTr("Members")
             count: root.memberCount
@@ -137,6 +141,7 @@ Rectangle {
             }
 
             EmptyState {
+                id: emptyState
                 objectName: "memberEmptyState"
                 anchors.centerIn: parent
                 width: parent.width - 2 * Theme.spacing.large
@@ -148,6 +153,7 @@ Rectangle {
         // A rule the full width of the card, so the action reads as pinned to
         // its foot rather than as the list's last row.
         Rectangle {
+            id: rule
             Layout.fillWidth: true
             Layout.leftMargin: -Theme.spacing.large
             Layout.rightMargin: -Theme.spacing.large
@@ -157,6 +163,7 @@ Rectangle {
         }
 
         LogosButton {
+            id: addButton
             objectName: "addMemberButton"
             //: Button that opens the dialog to invite new group members
             text: qsTr("Add members")

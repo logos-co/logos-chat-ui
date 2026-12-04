@@ -16,14 +16,14 @@ QtObject {
     readonly property color bubblePeer: Theme.palette.surfaceRecessed
     readonly property color bubblePeerText: Theme.palette.text
     readonly property color bubbleOwn: Theme.palette.primary
-    readonly property color bubbleOwnText: "#000000"
+    readonly property color bubbleOwnText: Theme.palette.backgroundBlack
 
     // Selection highlight for message text, inverted per side so the marked run
     // stays legible on either bubble background.
     // TODO(upstream: logos-design-system): selection roles.
     readonly property color bubblePeerSelection: Theme.palette.primary
-    readonly property color bubblePeerSelectedText: "#000000"
-    readonly property color bubbleOwnSelection: "#000000"
+    readonly property color bubblePeerSelectedText: Theme.palette.backgroundBlack
+    readonly property color bubbleOwnSelection: Theme.palette.backgroundBlack
     readonly property color bubbleOwnSelectedText: Theme.palette.primary
 
     // The first colour of each avatar ramp, bound from here by the ramps and by

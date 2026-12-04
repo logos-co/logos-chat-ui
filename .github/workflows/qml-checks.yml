@@ -81,8 +81,8 @@ jobs:
       # The design system ships Logos.Theme/.Icons/.Controls as static
       # qt_add_qml_module targets an app links, so no built artifact carries a
       # loose QML tree the tools could import. The tests shell exports its source
-      # tree instead, as LOGOS_DESIGN_SYSTEM_QML, at the rev this flake resolves
-      # through chat_module's builder, which is the one the app is built against.
+      # tree instead, as LOGOS_DESIGN_SYSTEM_QML, at the rev this flake pins as
+      # logos-design-system: the one the view is laid out for.
       - name: qmllint
         shell: bash
         run: |
@@ -130,6 +130,7 @@ jobs:
             QT_QPA_PLATFORM=offscreen qmltestrunner \
               -input tests/qml \
               -import src/qml \
+              -import tests/scenes/mocks \
               -import "$LOGOS_DESIGN_SYSTEM_QML" \
               -import "$QT_QML_DIR"
           '
