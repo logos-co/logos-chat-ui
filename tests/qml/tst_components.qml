@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls
 import QtTest
 
 import Logos.Theme
@@ -652,6 +653,50 @@ Item {
             instantiate(memberAddInfoDialogC);
             instantiate(deliveryNoticeC);
             instantiate(unknownNetworkDialogC);
+        }
+
+        // The outermost visible items under `item` whose right edge passes
+        // `edge`, in `overlay`'s coordinates.
+        function pastTheRightEdge(item, overlay, edge) {
+            const out = [];
+            function walk(it) {
+                if (!it || !it.visible || it.width <= 0)
+                    return;
+                const right = it.mapToItem(overlay, 0, 0).x + it.width;
+                if (right > edge + 1) {
+                    out.push(String(it).replace(/\(0x.*$/, "") + " to " + Math.round(right));
+                    return;
+                }
+                for (let i = 0; i < it.children.length; ++i)
+                    walk(it.children[i]);
+            }
+            walk(item);
+            return out;
+        }
+
+        // In a phone-wide window each dialog is a sheet inside it. The dialogs
+        // centre themselves on their window's overlay, so on a phone they go by
+        // its width (LogosDialog): that is what is narrowed here.
+        function test_dialogsAreSheetsInAPhoneWideWindow() {
+            const overlay = Overlay.overlay;
+            const full = overlay.width;
+            overlay.width = 360;
+            try {
+                const dialogs = [newConvDialogC, newGroupDialogC, unknownNetworkDialogC, memberAddInfoDialogC, addMemberDialogC];
+                for (let i = 0; i < dialogs.length; ++i) {
+                    const dialog = instantiate(dialogs[i]);
+                    dialog.open();
+                    tryVerify(() => dialog.opened, 2000, "the dialog open");
+                    verify(dialog.sheet, "a sheet");
+                    const left = dialog.background.mapToItem(overlay, 0, 0).x;
+                    verify(left >= 0 && left + dialog.background.width <= 360.5, `inside the window: ${left} + ${dialog.background.width}`);
+                    compare(pastTheRightEdge(dialog.background.parent, overlay, 360), []);
+                    dialog.close();
+                    tryVerify(() => !dialog.visible, 2000, "the dialog closed");
+                }
+            } finally {
+                overlay.width = full;
+            }
         }
 
         // A direct conversation's details name the peer once their address is

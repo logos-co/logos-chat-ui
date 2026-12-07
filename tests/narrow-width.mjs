@@ -10,7 +10,17 @@ import { resolve } from "node:path";
 
 const root = process.env.LOGOS_QT_MCP || new URL("../result-mcp", import.meta.url).pathname;
 const { test, run } = await import(resolve(root, "test-framework/framework.mjs"));
-const { evalOnView: evalOn } = await import("./lib/chat-view.mjs");
+
+// Evaluated in the context of the view's root, so the view's ids resolve. Each test file has its
+// own copy: `nix run .#ui-tests` copies every test file into the store on its own, so one can't
+// import a file beside it.
+async function evalOn(app, expression) {
+  const match = ((await app.findByProperty("objectName", "chatView")).matches ?? [])[0];
+  if (!match) throw new Error("no chatView");
+  const res = await app.inspector.send("evaluate", { objectId: match.id, expression });
+  if (res.error) throw new Error(res.error);
+  return res.result;
+}
 
 // A phone's width, less nothing: the view is the app's whole area.
 const PHONE = 360;
@@ -73,13 +83,31 @@ test("narrow width: at a phone's width the conversations are the page", async (a
   await waitUntil(app, "!conversations.twoPane && !conversations.showingDetail", "the list alone");
 });
 
+// The dialogs centre themselves on their window's overlay, so on a phone they go by the window's
+// width, not the view's (LogosDialog). In Basecamp the view is its window's root, so the two are
+// one width; this test narrows only the view, so it narrows the overlay too, as a phone-wide window
+// would.
+const OVERLAY = `(function () {
+  var items = root.Window.window.contentItem.children;
+  for (var i = 0; i < items.length; i++)
+    if (String(items[i]).indexOf("QQuickOverlay") === 0) return items[i];
+  return null;
+})()`;
+
 test("narrow width: the dialogs fit a phone", async (app) => {
-  for (const dialog of ["newConvDialog", "newGroupDialog", "unknownNetworkDialog", "memberAddInfoDialog", "addMemberDialog"]) {
-    await evalOn(app, `${dialog}.open()`);
-    await waitUntil(app, `${dialog}.visible`, `${dialog} open`);
-    await nothingPastTheEdge(app, dialog, dialog);
-    await evalOn(app, `${dialog}.close()`);
-    await waitUntil(app, `!${dialog}.visible`, `${dialog} closed`);
+  const full = await evalOn(app, `${OVERLAY}.width`);
+  await evalOn(app, `${OVERLAY}.width = ${PHONE}`);
+  try {
+    for (const dialog of ["newConvDialog", "newGroupDialog", "unknownNetworkDialog", "memberAddInfoDialog", "addMemberDialog"]) {
+      await evalOn(app, `${dialog}.open()`);
+      await waitUntil(app, `${dialog}.visible`, `${dialog} open`);
+      await waitUntil(app, `${dialog}.sheet`, `${dialog} a sheet`);
+      await nothingPastTheEdge(app, dialog, dialog);
+      await evalOn(app, `${dialog}.close()`);
+      await waitUntil(app, `!${dialog}.visible`, `${dialog} closed`);
+    }
+  } finally {
+    await evalOn(app, `${OVERLAY}.width = ${full}`);
   }
 });
 

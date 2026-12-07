@@ -6,7 +6,17 @@ import { join, resolve } from "node:path";
 
 const root = process.env.LOGOS_QT_MCP || new URL("../result-mcp", import.meta.url).pathname;
 const { test, run } = await import(resolve(root, "test-framework/framework.mjs"));
-const { evalOnView } = await import("./lib/chat-view.mjs");
+
+// Evaluated in the context of the view's root, so the view's ids resolve. Each test file has its
+// own copy: `nix run .#ui-tests` copies every test file into the store on its own, so one can't
+// import a file beside it.
+async function evalOnView(app, expression) {
+  const match = ((await app.findByProperty("objectName", "chatView")).matches ?? [])[0];
+  if (!match) throw new Error("no chatView");
+  const res = await app.inspector.send("evaluate", { objectId: match.id, expression });
+  if (res.error) throw new Error(res.error);
+  return res.result;
+}
 
 const APP = "chat_ui";
 const BACKEND = `${APP}_backend`;
