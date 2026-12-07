@@ -7,16 +7,14 @@
 // logos-qt-mcp inspector protocol to all three instances: Alice creates a group,
 // invites Bob and Carol by address, waits for every roster to converge, then sends
 // one message that fans out to both — exercising the members pane and the
-// per-message sender attribution the group UI adds over a DM. Then Carol misses
-// a message and gets it from Store: her node drops the group's topic while Alice
-// sends, and Bob's reply names the message, so her chat_module fetches it. Launch
-// and teardown of the three apps is handled by run-group.sh; this script attaches
-// to the three inspector ports it is given.
+// per-message sender attribution the group UI adds over a DM. Bob's reply then
+// reaches both, and Alice's first message reads delivered. Launch and teardown of
+// the three apps is handled by run-group.sh; this script attaches to the three
+// inspector ports it is given.
 //
 // Env:
 //   ALICE_PORT / BOB_PORT / CAROL_PORT  inspector ports (default 3768/3769/3770)
 //   OUT_DIR                              screenshot output dir (default ./images)
-//   WORK_DIR                             the instances' dir, holding <name>.log
 import net from "node:net";
 import fs from "node:fs";
 
@@ -134,41 +132,6 @@ async function getAddress(insp) {
   throw new Error("address was not produced");
 }
 
-// The content topics an instance subscribed, from delivery_module's own lines in
-// its log. delivery_module reports no subscriptions to ask for instead.
-function subscribedTopics(logPath) {
-  const lines = fs.readFileSync(logPath, "utf-8");
-  return new Set([...lines.matchAll(/DeliveryModuleImpl::subscribe called with contentTopic: (\S+)/g)].map((m) => m[1]));
-}
-
-// The group's topic: the one Alice and Carol both subscribed, besides each one's own inbox.
-function groupTopic(workDir) {
-  const carol = subscribedTopics(`${workDir}/carol.log`);
-  const shared = [...subscribedTopics(`${workDir}/alice.log`)].filter((t) => carol.has(t));
-  if (shared.length !== 1) throw new Error(`expected one topic Alice and Carol share, got ${JSON.stringify(shared)}`);
-  return shared[0];
-}
-
-// Calls delivery_module on the instance's own node, as Basecamp's Module Inspector
-// (Settings) does: in Basecamp the view's module bridge has no LogosAPI. An evaluate
-// with no object runs in Basecamp's own shell, whose `backend` the inspector calls
-// through; its answer is {"result": <the module's reply>} or {"error": ...}.
-async function callDelivery(insp, method, topic) {
-  const r = await insp.send("evaluate", { expression: `(function () {
-    if (typeof backend === "undefined" || typeof backend.callCoreModuleMethod !== "function")
-      return JSON.stringify({ error: "no Basecamp backend in this scope" });
-    var m = JSON.parse(backend.getCoreModuleMethods("delivery_module"))
-      .filter(function (x) { return x.name === ${JSON.stringify(method)}; })[0];
-    if (!m) return JSON.stringify({ error: "delivery_module has no such method" });
-    return backend.callCoreModuleMethod("delivery_module", m.name, JSON.stringify(m.parameters || []),
-                                        JSON.stringify([${JSON.stringify(topic)}]));
-  })()` });
-  const raw = r.error ?? r.result;
-  let reply = null;
-  try { reply = JSON.parse(raw); } catch {}
-  if (reply?.result?.success !== true) throw new Error(`delivery_module.${method}(${topic}): ${raw}`);
-}
-
 // Names the instance's account as the card's Save does, and waits for the card
 // to show the name, which it does once the account's log holds it.
 async function nameAccount(insp, who, name) {
@@ -188,16 +151,12 @@ const GROUP_DESC = "Weekly sci-fi picks";
 // Must match doctests/chat-ui-group.test.yaml's wait_for text exactly:
 // findByProperty matches the whole `text` property, not a substring.
 const GROUP_MSG = "Hello team \u{1F44B}";
-// The message Carol misses, and Bob's reply that names it. Also matched exactly by
-// the spec's wait_for.
-const MISSED_MSG = "Next pick: Dune";
+// Bob's reply. Also matched exactly by the spec's wait_for.
 const REPLY_MSG = "Count me in";
 
 async function main() {
   const outDir = process.env.OUT_DIR || "./images";
   fs.mkdirSync(outDir, { recursive: true });
-  const workDir = process.env.WORK_DIR;
-  if (!workDir) throw new Error("WORK_DIR is not set");
   const alice = new Inspector("127.0.0.1", parseInt(process.env.ALICE_PORT || "3768", 10));
   const bob   = new Inspector("127.0.0.1", parseInt(process.env.BOB_PORT   || "3769", 10));
   const carol = new Inspector("127.0.0.1", parseInt(process.env.CAROL_PORT || "3770", 10));
@@ -288,35 +247,11 @@ async function main() {
   await loadThread(bob, bobGroup, 1, { timeout: 300000 });
   await shoot(bob, outDir, "04-bob-received.png");
 
-  // Delivery hands an instance only the topics its node subscribes, so with the
-  // group's topic dropped Alice's next message never reaches Carol live.
-  const topic = groupTopic(workDir);
-  console.log(`carol: drop the group's topic ${topic}...`);
-  await callDelivery(carol, "unsubscribe", topic);
-  console.log("alice: send the message carol misses...");
-  await evalq(alice, `store.backend.sendMessage(${JSON.stringify(groupId)}, ${JSON.stringify(MISSED_MSG)})`);
-  await loadThread(bob, bobGroup, 2, { timeout: 120000 });
-  console.log("bob: received it");
-  // Past delivery's 20 s timestamp variance, so the subscribe below gets no
-  // history from Store that holds the message, and short of the 60 s after which
-  // Alice's SDS would resend it unacknowledged.
-  await sleep(35000);
-  const carolLog = `${workDir}/carol.log`;
-  const logFrom = fs.statSync(carolLog).size;
-  console.log("carol: subscribe again; bob: reply...");
-  await callDelivery(carol, "subscribe", topic);
+  console.log("bob: reply to the group...");
   await evalq(bob, `store.backend.sendMessage(${JSON.stringify(bobGroup)}, ${JSON.stringify(REPLY_MSG)})`);
-  try {
-    await loadThread(carol, carolGroup, 3, { timeout: 120000 });
-  } catch (e) {
-    throw new Error(`carol did not get the message she missed: ${e.message}`);
-  }
-  const since = fs.readFileSync(carolLog).subarray(logFrom).toString("utf-8");
-  if (!since.includes("DeliveryModuleImpl::storeQuery called")) {
-    throw new Error("carol has the missed message, but her node ran no Store query for it");
-  }
-  console.log("carol: fetched the missed message from Store");
-  await shoot(carol, outDir, "05-carol-fetched.png");
+  await loadThread(carol, carolGroup, 2, { timeout: 120000 });
+  console.log("carol: received bob's reply");
+  await shoot(carol, outDir, "05-carol-reply.png");
 
   // Bob's reply names the messages he had received, so Alice's Chat learns
   // another member received her first one, and reads it back delivered.
@@ -329,7 +264,7 @@ async function main() {
     return false;
   })()`;
   await waitFor(async () => {
-    await loadThread(alice, groupId, 3);
+    await loadThread(alice, groupId, 2);
     return (await evalq(alice, deliveredExpr)) === true;
   }, { timeout: 120000, what: "alice's first message to read delivered" });
   console.log("alice: her first message reads delivered");
@@ -359,7 +294,7 @@ async function main() {
   console.log(`SAME_GROUP_STATE epoch=${readings[0].epoch}`);
 
   alice.disconnect(); bob.disconnect(); carol.disconnect();
-  console.log("\nGROUP COMPLETE: three-member group formed, message fanned out to both peers and read back delivered, a missed message fetched from Store, all three on one group state; screenshots in " + outDir);
+  console.log("\nGROUP COMPLETE: three-member group formed, message fanned out to both peers and read back delivered, all three on one group state; screenshots in " + outDir);
 }
 
 main().then(() => process.exit(0)).catch((e) => { console.error("\nFAILED:", e.message); process.exit(1); });

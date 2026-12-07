@@ -103,8 +103,7 @@ copy one window's address from its account card and paste it into another
 panel for a group). For
 the full walkthrough with screenshots, and the scripted drivers that automate it
 (`doctests/exchange/run-exchange.sh` for a two-party exchange,
-`doctests/group/run-group.sh` for a three-party group that also fetches a
-missed message from Store), see
+`doctests/group/run-group.sh` for a three-party group), see
 [Two-instance message exchange](docs/two-instance-exchange.md).
 
 ### In Basecamp
@@ -163,7 +162,7 @@ requires an RLN chain that has no Windows build.
   [Run the automated message-exchange test](doctests/chat-ui-exchange.test.yaml)
   (the real two-party round-trip, captured) and
   [Run the automated group-chat test](doctests/chat-ui-group.test.yaml)
-  (a real three-party group, with a missed message fetched from Store, captured).
+  (a real three-party group, captured).
   Their pull-request runs join the local delivery fleet the chat module's own
   doc-tests use, through `LOGOS_CHAT_DELIVERY_CONFIG_PATH`, and a nightly run
   joins `logos.dev`.

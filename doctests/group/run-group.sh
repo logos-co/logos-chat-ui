@@ -6,7 +6,7 @@
 # and QML inspector port — drives a real group conversation between them via the
 # logos-qt-mcp inspector protocol (run-group.mjs): Alice creates the group,
 # invites Bob and Carol, and once the roster converges sends a message that fans
-# out to both. Then Carol misses a message and fetches it from Store. Writes the
+# out to both, and Bob replies to the group. Writes the
 # screenshots to OUT_DIR and exits non-zero if the flow
 # does not complete, so this doubles as an end-to-end integration check. The three
 # instances coexist because each picks a random QtRO socket name and its own
