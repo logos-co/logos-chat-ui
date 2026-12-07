@@ -149,12 +149,24 @@ function groupTopic(workDir) {
   return shared[0];
 }
 
-// Calls delivery_module on the instance's own node, through the view's module bridge.
+// Calls delivery_module on the instance's own node, as Basecamp's Module Inspector
+// (Settings) does: in Basecamp the view's module bridge has no LogosAPI. An evaluate
+// with no object runs in Basecamp's own shell, whose `backend` the inspector calls
+// through; its answer is {"result": <the module's reply>} or {"error": ...}.
 async function callDelivery(insp, method, topic) {
-  const raw = await evalq(insp, `logos.callModule("delivery_module", ${JSON.stringify(method)}, [${JSON.stringify(topic)}])`);
+  const r = await insp.send("evaluate", { expression: `(function () {
+    if (typeof backend === "undefined" || typeof backend.callCoreModuleMethod !== "function")
+      return JSON.stringify({ error: "no Basecamp backend in this scope" });
+    var m = JSON.parse(backend.getCoreModuleMethods("delivery_module"))
+      .filter(function (x) { return x.name === ${JSON.stringify(method)}; })[0];
+    if (!m) return JSON.stringify({ error: "delivery_module has no such method" });
+    return backend.callCoreModuleMethod("delivery_module", m.name, JSON.stringify(m.parameters || []),
+                                        JSON.stringify([${JSON.stringify(topic)}]));
+  })()` });
+  const raw = r.error ?? r.result;
   let reply = null;
   try { reply = JSON.parse(raw); } catch {}
-  if (reply?.success !== true) throw new Error(`delivery_module.${method}(${topic}): ${raw}`);
+  if (reply?.result?.success !== true) throw new Error(`delivery_module.${method}(${topic}): ${raw}`);
 }
 
 // Names the instance's account as the card's Save does, and waits for the card
