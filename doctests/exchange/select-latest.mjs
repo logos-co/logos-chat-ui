@@ -35,7 +35,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Evaluate a QML expression in ChatView's root scope (ids store, conversationsPane, threadPane).
 async function evalq(insp, expr) {
-  const r = await insp.send("evaluate", { expression: expr });
+  // Aimed at the view: Basecamp runs the app in its standalone mode, where an evaluate with no
+  // object runs in Basecamp's own root scope.
+  const found = await insp.send("findByProperty", { property: "objectName", value: "chatView" });
+  const view = (found.matches ?? [])[0];
+  if (!view) throw new Error(`eval(${expr}): no chatView`);
+  const r = await insp.send("evaluate", { objectId: view.id, expression: expr });
   if (r.error) throw new Error(`eval(${expr}): ${r.error}`);
   return r.result;
 }

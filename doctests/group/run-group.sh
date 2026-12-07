@@ -52,12 +52,12 @@ if [ -z "${APP_BIN:-}" ]; then
 fi
 echo "app: $APP_BIN"
 
-# The app fans out into one host process per module (logos_host_qt for
-# capability_module / chat_module / delivery_module, plus ui-host), each in its
+# The app runs in Basecamp (.LogosBasecamp), which starts every module in a
+# logos_host process (ui-host for a backend that still runs there), each in its
 # own session — so killing the launched PID's process group misses them. Snapshot
 # the logos process set before launch and, on exit, kill exactly the processes
 # our run added (the set difference), which never touches pre-existing instances.
-LOGOS_PAT='logos_host_qt|logos-standalone-app|ui-host'
+LOGOS_PAT='LogosBasecamp|logos_host|ui-host'
 PRE_PIDS="$(pgrep -f "$LOGOS_PAT" 2>/dev/null | sort -u || true)"
 group_done=""
 cleanup() {
