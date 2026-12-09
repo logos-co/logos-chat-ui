@@ -232,10 +232,11 @@ ChatBackend::ChatBackend(QObject* parent)
 
 void ChatBackend::onContextReady()
 {
-    // Fires after the framework has wired modules(), so the typed chat_module
-    // surface is live and the QtRO source is registered — the right point to
-    // initialise the module and arm event subscriptions.
-    initialiseModule();
+    // Fires once the framework has wired modules(), inside the module's setUp
+    // and before its view channel is published. The module's first calls block,
+    // so they wait for the event loop and the view can connect meanwhile.
+    setChatStatus(ChatBackendSimpleSource::Initialising);
+    deferToEventLoop([this] { initialiseModule(); });
 }
 
 QAbstractItemModel* ChatBackend::conversationModel() const
@@ -362,12 +363,13 @@ void ChatBackend::openRunLogs()
         return;
     }
 
-    // The chat module's instance directory, borrowed: the platform assigns a view
-    // module none of its own, and picking one would mean two instances writing
-    // into the same folder. The two writers' runs stay apart because each list is
-    // grouped by the stem of the file its own writer announced.
-    // TODO: write into this view's own instance directory once
-    // LogosUiPluginContext hands one over.
+    // The chat module's instance directory, borrowed: this log was written there
+    // when the backend ran in ui-host, which assigns no directory of its own.
+    // The two writers' runs stay apart because each list is grouped by the stem
+    // of the file its own writer announced.
+    // TODO: write into the backend's own instancePersistencePath(), which it
+    // has as a core module, and list that directory beside this one. Left to
+    // the chat team.
     const QString directory = QFileInfo(m_moduleLogPath).absolutePath();
     setLogDir(directory);
 

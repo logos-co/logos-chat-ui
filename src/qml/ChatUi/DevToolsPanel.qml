@@ -5,6 +5,7 @@ import QtQuick.Layouts
 
 import Logos.Theme
 import Logos.Controls
+import Logos.Layouts
 
 // The developer tools: the run's failures and log files, beside what the open
 // conversation reports about itself for debugging. State lays that report out
@@ -97,74 +98,86 @@ Rectangle {
         anchors.rightMargin: Theme.spacing.medium
         spacing: Theme.spacing.small
 
-        RowLayout {
+        // What the conversation tabs read goes under the tabs where the line
+        // is too short for both.
+        LogosItemLayout {
             Layout.fillWidth: true
-            spacing: Theme.spacing.medium
 
-            LogosTabBar {
-                id: tabs
-                objectName: "devtoolsTabBar"
-                Layout.preferredWidth: 340
+            // The tabs at their width and the slack after them, so what
+            // follows sits at the line's end; capped, the tabs would cap the
+            // whole line.
+            RowLayout {
+                Layout.maximumWidth: Number.POSITIVE_INFINITY
+                spacing: 0
 
-                LogosTabButton {
-                    text: qsTr("Errors")
+                LogosTabBar {
+                    id: tabs
+                    objectName: "devtoolsTabBar"
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: 340
+
+                    LogosTabButton {
+                        text: qsTr("Errors")
+                    }
+                    LogosTabButton {
+                        //: Tab holding the run's log files
+                        text: qsTr("Logs")
+                    }
+                    LogosTabButton {
+                        //: Tab laying out the open conversation's debug data
+                        text: qsTr("State")
+                    }
+                    LogosTabButton {
+                        //: Tab showing the open conversation's debug data as JSON
+                        text: qsTr("Raw")
+                    }
                 }
-                LogosTabButton {
-                    //: Tab holding the run's log files
-                    text: qsTr("Logs")
-                }
-                LogosTabButton {
-                    //: Tab laying out the open conversation's debug data
-                    text: qsTr("State")
-                }
-                LogosTabButton {
-                    //: Tab showing the open conversation's debug data as JSON
-                    text: qsTr("Raw")
-                }
-            }
 
-            Item {
-                Layout.fillWidth: true
-            }
-
-            Mono {
-                objectName: "debugConversationName"
-                visible: root.conversationTab && root.conversationName !== ""
-                Layout.maximumWidth: 240
-                text: root.conversationName
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
-            }
-
-            LogosText {
-                objectName: "debugReadAt"
-                visible: root.conversationTab && root.debugDataRead
-                //: When the debug data on show was read, as HH:mm:ss
-                text: qsTr("read %1").arg(root.debugData.readAt ?? "")
-                font.pixelSize: Theme.typography.secondaryText
-                color: Theme.palette.textTertiary
-            }
-
-            ChatIconButton {
-                id: refreshButton
-                objectName: "debugRefreshButton"
-                visible: root.conversationTab
-                enabled: root.conversationName !== "" && !root.historyOnly
-                size: 24
-                iconSize: 14
-                iconSource: Qt.resolvedUrl("icons/refresh.png")
-                Accessible.role: Accessible.Button
-                Accessible.name: qsTr("Read again")
-                onClicked: root.refreshRequested()
-
-                LogosToolTip {
-                    text: qsTr("Read again")
-                    placement: LogosToolTip.Top
-                    visible: refreshButton.hovered
+                Item {
+                    Layout.fillWidth: true
                 }
             }
 
-            ChatIconButton {
+            meta: [
+                Mono {
+                    objectName: "debugConversationName"
+                    visible: root.conversationTab && root.conversationName !== ""
+                    // Meta is laid out at its preferred width.
+                    Layout.preferredWidth: Math.min(implicitWidth, 240)
+                    Layout.maximumWidth: 240
+                    text: root.conversationName
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                },
+                LogosText {
+                    objectName: "debugReadAt"
+                    visible: root.conversationTab && root.debugDataRead
+                    //: When the debug data on show was read, as HH:mm:ss
+                    text: qsTr("read %1").arg(root.debugData.readAt ?? "")
+                    font.pixelSize: Theme.typography.secondaryText
+                    color: Theme.palette.textTertiary
+                },
+                ChatIconButton {
+                    id: refreshButton
+                    objectName: "debugRefreshButton"
+                    visible: root.conversationTab
+                    enabled: root.conversationName !== "" && !root.historyOnly
+                    size: 24
+                    iconSize: 14
+                    iconSource: Qt.resolvedUrl("icons/refresh.png")
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Read again")
+                    onClicked: root.refreshRequested()
+
+                    LogosToolTip {
+                        text: qsTr("Read again")
+                        placement: LogosToolTip.Top
+                        visible: refreshButton.hovered
+                    }
+                }
+            ]
+
+            trailing: ChatIconButton {
                 objectName: "devtoolsCloseButton"
                 size: 24
                 iconSize: 12
@@ -259,7 +272,7 @@ Rectangle {
                                     id: countEntry
                                     objectName: "debugSyncCount"
                                     required property var modelData
-                                    spacing: 4
+                                    spacing: Theme.spacing.tiny
 
                                     Mono {
                                         text: countEntry.modelData.count
@@ -280,6 +293,8 @@ Rectangle {
                         model: root.members
                         rowHeight: 34
                         headerHeight: 30
+                        // Narrower, the columns that tell members apart least
+                        // drop out first.
 
                         columns: [
                             LogosTableColumn {
@@ -294,6 +309,7 @@ Rectangle {
                                 role: "signer"
                                 minWidth: 150
                                 preferredWidth: 160
+                                priority: 2
                                 cellDelegate: signerCell
                             },
                             LogosTableColumn {
@@ -308,6 +324,7 @@ Rectangle {
                                 role: "epoch"
                                 minWidth: 80
                                 preferredWidth: 90
+                                priority: 1
                                 cellDelegate: epochCell
                             },
                             LogosTableColumn {
@@ -315,6 +332,7 @@ Rectangle {
                                 role: "epochFingerprint"
                                 minWidth: 160
                                 fillWidth: true
+                                priority: 3
                                 cellDelegate: fingerprintCell
                             }
                         ]
@@ -331,11 +349,15 @@ Rectangle {
                     verticalAlignment: Text.AlignVCenter
                 }
 
+                // Beside the button where the widest line leaves it room,
+                // otherwise under it.
                 LogosScrollView {
                     anchors.fill: parent
+                    anchors.topMargin: debugJson.implicitWidth + Theme.spacing.small + copyJsonButton.width <= width ? 0 : copyJsonButton.height + Theme.spacing.small
                     visible: root.debugDataRead
 
                     Mono {
+                        id: debugJson
                         objectName: "debugJson"
                         text: root.debugData.json ?? ""
                         textFormat: Text.PlainText
@@ -343,6 +365,7 @@ Rectangle {
                 }
 
                 LogosButton {
+                    id: copyJsonButton
                     objectName: "copyJsonButton"
                     anchors.top: parent.top
                     anchors.right: parent.right

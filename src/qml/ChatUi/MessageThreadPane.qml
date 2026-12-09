@@ -47,9 +47,14 @@ Rectangle {
     // only GroupV3 does.
     property bool tracksDelivery: false
 
+    // Whether the thread is a page over the conversations, which ‹ goes back
+    // to.
+    property bool canGoBack: false
+
     signal messageSubmitted(string text)
     // Requests the conversation's details; emitted from the header's toggle.
     signal detailsRequested
+    signal backRequested
 
     // Whether the thread may render its rows.
     readonly property bool threadReady: root.hasConversation && root.ready
@@ -143,7 +148,9 @@ Rectangle {
             memberModel: root.memberModel
             memberCount: root.memberCount
             detailsShown: root.detailsShown
+            canGoBack: root.canGoBack
             onDetailsToggled: root.detailsRequested()
+            onBackRequested: root.backRequested()
         }
 
         Item {

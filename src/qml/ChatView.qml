@@ -3,6 +3,8 @@ import QtCore
 import QtQuick.Layouts
 
 import Logos.Theme
+import Logos.Controls
+import Logos.Layouts
 
 import ChatUi
 
@@ -12,6 +14,7 @@ import ChatUi
 // file is composition only.
 Rectangle {
     id: root
+    objectName: "chatView"
     implicitWidth: 1000
     implicitHeight: 700
     color: Theme.palette.backgroundInset
@@ -41,6 +44,24 @@ Rectangle {
     // Whether the conversation's details panel is showing, toggled from the
     // thread header and left as the user last set it.
     property bool detailsShown: false
+
+    // The column of details and roster: beside the thread whenever it has
+    // something to show, and on a phone, where it is a page, only for the
+    // details.
+    readonly property bool sidePanelWanted: root.selectedConversationId !== "" && (root.detailsShown || (root.rosterShown && conversationSide.beside))
+    onSidePanelWantedChanged: root.syncSidePanel()
+    Component.onCompleted: root.syncSidePanel()
+
+    function syncSidePanel() {
+        conversationSide.panelOpen = root.sidePanelWanted;
+    }
+
+    // Where the details are a page, a conversation opens on its thread.
+    function openConversation() {
+        if (!conversationSide.beside)
+            root.detailsShown = false;
+        conversations.detailOpen = true;
+    }
 
     // The newest failure, and how many nobody has looked at yet, which the
     // account card's icon carries. The count stands until the Errors tab is on
@@ -92,8 +113,15 @@ Rectangle {
         // The backend switched somewhere else (a new conversation opening, the
         // selected one going away), which retires the pending row.
         function onCurrentConversationIdChanged() {
-            if (root.pendingSelection && store.currentConversationId !== root.pendingSelection.conversationId)
-                root.pendingSelection = null;
+            // The user's own pick opened at the click, and they may have gone
+            // back since: only a switch the backend made opens or closes.
+            if (root.pendingSelection && store.currentConversationId === root.pendingSelection.conversationId)
+                return;
+            root.pendingSelection = null;
+            if (store.currentConversationId !== "")
+                root.openConversation();
+            else
+                conversations.detailOpen = false;
         }
     }
 
@@ -110,131 +138,188 @@ Rectangle {
             shown: store.deliveryAdopted
         }
 
-        RowLayout {
+        // The conversations beside the open one. On a phone the list is the
+        // page, and a conversation opens in its place, with ‹ back to it.
+        LogosListDetail {
+            id: conversations
+            objectName: "conversations"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: Theme.spacing.medium
+            listWidth: 320
+            // Basecamp 0.4.0's design system has neither: there the cards touch
+            // rather than the view failing to load.
+            Component.onCompleted: {
+                if ("divider" in conversations) {
+                    conversations.spacing = Theme.spacing.medium;
+                    conversations.divider = false;
+                }
+            }
 
-            ColumnLayout {
-                // A layout nested in a layout fills by default, which would hand
-                // the sidebar the slack meant for the thread.
-                Layout.fillWidth: false
-                Layout.preferredWidth: 320
-                Layout.minimumWidth: 260
-                Layout.fillHeight: true
-                spacing: Theme.spacing.medium
+            // Cards on the view's own background.
+            list: Rectangle {
+                color: root.color
 
-                ConversationsPane {
-                    id: conversationsPane
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    conversationModel: store.conversationModel
-                    currentConversationId: root.selectedConversationId
-                    running: store.running
-                    onConversationSelected: function (conversation) {
-                        root.pendingSelection = conversation;
-                        store.selectConversation(conversation.conversationId);
+                ColumnLayout {
+                    anchors.fill: parent
+                    spacing: Theme.spacing.medium
+
+                    ConversationsPane {
+                        id: conversationsPane
+                        objectName: "conversationsPane"
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        conversationModel: store.conversationModel
+                        currentConversationId: root.selectedConversationId
+                        running: store.running
+                        onConversationSelected: function (conversation) {
+                            root.pendingSelection = conversation;
+                            root.openConversation();
+                            store.selectConversation(conversation.conversationId);
+                        }
+                        onNewConversationRequested: newConvDialog.open()
+                        onNewGroupRequested: newGroupDialog.open()
                     }
-                    onNewConversationRequested: newConvDialog.open()
-                    onNewGroupRequested: newGroupDialog.open()
-                }
 
-                AccountCard {
-                    id: accountCard
-                    objectName: "accountCard"
-                    Layout.fillWidth: true
-                    address: store.myAddress
-                    label: store.myLabel
-                    initials: store.myInitials
-                    accountName: store.myAccountName
-                    accountNameSaving: store.myAccountNameSaving
-                    accountNameProblem: store.myAccountNameProblem
-                    online: store.online
-                    statusLabel: store.statusLabel
-                    deliveryAdopted: store.deliveryAdopted
-                    deliveryPreset: store.deliveryPreset
-                    devtoolsOpen: root.devtoolsOpen
-                    unseenErrors: root.unseenErrorCount
-                    newestError: root.lastError
-                    onUnknownNetworkRequested: unknownNetworkDialog.open()
-                    onDevtoolsRequested: root.toggleDevtools()
-                    onAccountNameSubmitted: name => store.saveMyAccountName(name)
+                    AccountCard {
+                        id: accountCard
+                        objectName: "accountCard"
+                        Layout.fillWidth: true
+                        address: store.myAddress
+                        label: store.myLabel
+                        initials: store.myInitials
+                        accountName: store.myAccountName
+                        accountNameSaving: store.myAccountNameSaving
+                        accountNameProblem: store.myAccountNameProblem
+                        online: store.online
+                        statusLabel: store.statusLabel
+                        deliveryAdopted: store.deliveryAdopted
+                        deliveryPreset: store.deliveryPreset
+                        devtoolsOpen: root.devtoolsOpen
+                        unseenErrors: root.unseenErrorCount
+                        newestError: root.lastError
+                        onUnknownNetworkRequested: unknownNetworkDialog.open()
+                        onDevtoolsRequested: root.toggleDevtools()
+                        onAccountNameSubmitted: name => store.saveMyAccountName(name)
+                    }
                 }
             }
 
-            MessageThreadPane {
-                id: threadPane
-                Layout.fillWidth: true
-                // The thread is what the window is for, so a window too narrow for
-                // all three columns clips the right one rather than the thread.
-                Layout.minimumWidth: 360
-                Layout.fillHeight: true
-                messageModel: store.messageModel
-                currentIsGroup: root.selectedIsGroup
-                title: root.selectedDisplayName
-                titleLabel: root.selectedPeerLabel
-                description: root.selectedDescription
-                avatarInitials: root.selectedAvatarInitials
-                avatarRamp: root.selectedAvatarRamp
-                conversationId: root.selectedConversationId
-                memberModel: store.memberModel
-                memberCount: store.memberCount
-                detailsShown: root.detailsShown
-                hasConversation: root.selectedConversationId !== ""
-                hasConversations: conversationsPane.count > 0
-                running: store.running
-                ready: root.selectionLoaded
-                historyOnly: root.selectedHistoryOnly
-                tracksDelivery: store.currentTracksDelivery
-                // To the conversation on screen, which the backend may not have
-                // switched to yet.
-                onMessageSubmitted: function (text) {
-                    store.sendMessage(root.selectedConversationId, text);
-                }
-                onDetailsRequested: root.detailsShown = !root.detailsShown
-            }
-
-            ColumnLayout {
-                visible: root.selectedConversationId !== "" && (root.rosterShown || root.detailsShown)
-                Layout.fillWidth: false
-                Layout.preferredWidth: 280
-                Layout.fillHeight: true
+            // The thread, with the conversation's details and roster beside
+            // it. On a phone they are a page over the thread, named for the
+            // conversation, and open only when asked for.
+            detail: LogosSidePanel {
+                id: conversationSide
+                objectName: "conversationSide"
+                panelWidth: 280
                 spacing: Theme.spacing.medium
-
-                DetailsPanel {
-                    id: detailsPanel
-                    visible: root.detailsShown
-                    Layout.fillWidth: true
-                    isGroup: root.selectedIsGroup
-                    description: root.selectedDescription
-                    conversationId: root.selectedConversationId
-                    peerAddress: store.currentPeerAddress
-                    memberCount: store.memberCount
-                    pendingMemberCount: store.pendingMemberCount
-                    historyOnly: root.selectedHistoryOnly
-                    protocol: store.currentProtocol
-                    onCloseRequested: root.detailsShown = false
+                divider: false
+                title: conversationSide.showingPanel ? root.selectedDisplayName : ""
+                onPanelOpenChanged: {
+                    if (!conversationSide.panelOpen && root.sidePanelWanted) {
+                        root.detailsShown = false;
+                        root.syncSidePanel();
+                    }
                 }
 
-                MembersPane {
-                    id: membersPane
-                    visible: root.rosterShown
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
+                content: MessageThreadPane {
+                    id: threadPane
+                    // Esc closes the details here, so the side panel does not
+                    // take the composer's focus; with only the roster beside,
+                    // there is nothing to close.
+                    Keys.onEscapePressed: function (event) {
+                        if (root.detailsShown) {
+                            root.detailsShown = false;
+                            event.accepted = true;
+                        } else {
+                            event.accepted = conversationSide.panelOpen;
+                        }
+                    }
+                    messageModel: store.messageModel
+                    currentIsGroup: root.selectedIsGroup
+                    title: root.selectedDisplayName
+                    titleLabel: root.selectedPeerLabel
+                    description: root.selectedDescription
+                    avatarInitials: root.selectedAvatarInitials
+                    avatarRamp: root.selectedAvatarRamp
+                    conversationId: root.selectedConversationId
                     memberModel: store.memberModel
                     memberCount: store.memberCount
+                    detailsShown: root.detailsShown
+                    hasConversation: root.selectedConversationId !== ""
+                    hasConversations: conversationsPane.count > 0
                     running: store.running
                     ready: root.selectionLoaded
-                    // Until the user opts out, the delay is explained before
-                    // anyone is listed.
-                    onAddMemberRequested: chatPrefs.memberAddExplained ? addMemberDialog.open() : memberAddInfoDialog.open()
+                    historyOnly: root.selectedHistoryOnly
+                    tracksDelivery: store.currentTracksDelivery
+                    canGoBack: conversations.showingDetail
+                    onBackRequested: conversations.detailOpen = false
+                    onMessageSubmitted: function (text) {
+                        store.sendMessage(root.selectedConversationId, text);
+                    }
+                    onDetailsRequested: root.detailsShown = !root.detailsShown
                 }
 
-                // A column with nothing filling it centres what it holds, so
-                // this takes the slack when no roster follows the details.
-                Item {
-                    visible: !membersPane.visible
-                    Layout.fillHeight: true
+                panel: Rectangle {
+                    color: root.color
+
+                    // With room, the roster takes the height the details
+                    // leave; with less than its own, as under the developer
+                    // tools, the column scrolls.
+                    LogosScrollView {
+                        id: sideScroll
+                        objectName: "sideScroll"
+                        // The side panel sizes it; its content's height would
+                        // size the panel in turn, a loop.
+                        implicitHeight: 0
+                        anchors.fill: parent
+                        // Clear of the page bar, as a page of its own.
+                        anchors.topMargin: conversationSide.showingPanel ? Theme.spacing.medium : 0
+                        contentHeight: sideColumn.height
+
+                        ColumnLayout {
+                            id: sideColumn
+                            width: sideScroll.availableWidth
+                            height: Math.max(sideScroll.availableHeight, implicitHeight)
+                            spacing: Theme.spacing.medium
+
+                            DetailsPanel {
+                                id: detailsPanel
+                                visible: root.detailsShown
+                                Layout.fillWidth: true
+                                isGroup: root.selectedIsGroup
+                                description: root.selectedDescription
+                                conversationId: root.selectedConversationId
+                                peerAddress: store.currentPeerAddress
+                                memberCount: store.memberCount
+                                pendingMemberCount: store.pendingMemberCount
+                                historyOnly: root.selectedHistoryOnly
+                                protocol: store.currentProtocol
+                                closable: !conversationSide.showingPanel
+                                onCloseRequested: root.detailsShown = false
+                            }
+
+                            MembersPane {
+                                id: membersPane
+                                visible: root.rosterShown
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                // Squeezed to this before the column scrolls.
+                                Layout.preferredHeight: membersPane.compactHeight
+                                memberModel: store.memberModel
+                                memberCount: store.memberCount
+                                running: store.running
+                                ready: root.selectionLoaded
+                                onAddMemberRequested: chatPrefs.memberAddExplained ? addMemberDialog.open() : memberAddInfoDialog.open()
+                            }
+
+                            // A column with nothing filling it centres what it holds, so
+                            // this takes the slack when no roster follows the details.
+                            Item {
+                                visible: !membersPane.visible
+                                Layout.fillHeight: true
+                            }
+                        }
+                    }
                 }
             }
         }

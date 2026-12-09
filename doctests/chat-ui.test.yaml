@@ -8,7 +8,7 @@ intro: |
   (the *universal* typed-backend authoring model) that drives the Rust
   `chat_module` — end-to-end-encrypted conversations carried over
   `delivery_module`. You write a `.rep` view contract and a `*Backend` deriving
-  `LogosUiPluginContext`; the plugin glue, the typed `modules().chat_module`
+  `LogosModuleContext`; the plugin glue, the typed `modules().chat_module`
   caller, and the QtRO wiring are generated.
 
   This tour builds the app, watches it connect to the network, and shares your
@@ -45,19 +45,19 @@ sections:
     step: true
     text: |
       The module builds with the standard `mkLogosQmlModule` flake output —
-      `chat_ui_plugin.so` (the C++ backend + generated glue) and
-      `chat_ui_replica_factory.so` (the QtRO replica for the QML view).
+      `chat_ui_backend_plugin.so` (the C++ backend, which runs as the core
+      module `chat_ui_backend`) and the QML view it serves.
     steps:
       - title: "Build the plugin"
         run: "nix build 'github:logos-co/logos-chat-ui{release}' -o result"
         code_block: |
           nix build 'github:logos-co/logos-chat-ui'
-        check_file: "result/lib/chat_ui_plugin.{ext}"
+        check_file: "result/lib/chat_ui_backend_plugin.{ext}"
         post_text: |
-          The build runs the universal UI codegen (`logos-qt-generator --backend
-          ui`) over `src/ChatBackend.rep`, compiles `ChatBackend` (which derives
-          `ChatBackendSimpleSource` + `LogosUiPluginContext`), and emits the
-          `chat_ui_plugin` / replica-factory glue around it.
+          The build generates the typed `chat_module` and `delivery_module`
+          callers, compiles `ChatBackend` (which derives
+          `ChatBackendSimpleSource` + `LogosModuleContext`), and emits the
+          `chat_ui_backend` core-module glue around it.
 
   - title: "What the chat UI does"
     text: |

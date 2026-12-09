@@ -106,6 +106,14 @@ jobs:
             "builtins.head (builtins.attrNames (builtins.getContext (builtins.getFlake \"$ref\").apps.\"$sys\".default.program))")"
           nix build --no-link "$drv^*" -L
 
+      # Basecamp master, which the app's runner would otherwise build as the app
+      # starts, inside the specs' launch waits; LOGOS_BASECAMP_DEV hands it over.
+      - name: Pre-build the Basecamp the app runs in
+        shell: bash
+        run: |
+          nix build "github:logos-co/logos-basecamp#dev" -o "$RUNNER_TEMP/basecamp-dev" -L
+          echo "LOGOS_BASECAMP_DEV=$RUNNER_TEMP/basecamp-dev/bin/logos-basecamp-dev" >> "$GITHUB_ENV"
+
       # Both legs create their nodes from the fleet's config. macOS runners have
       # no docker, so the macOS leg starts no fleet: its single-window spec
       # only needs the node to start, which a node without peers does.

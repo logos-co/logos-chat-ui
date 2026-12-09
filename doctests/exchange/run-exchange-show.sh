@@ -34,7 +34,7 @@ mkdir -p "$DATA_DIR" "$OUT_DIR"
 # their teardown is ours: snapshot the logos process set before launch and, on
 # exit, kill exactly the processes this run added (the module host processes set
 # their own session, so a process-group kill would miss them). Plus the proxy.
-LOGOS_PAT='logos_host_qt|logos-standalone-app|ui-host'
+LOGOS_PAT='LogosBasecamp|logos_host|ui-host'
 PRE_PIDS="$(pgrep -f "$LOGOS_PAT" 2>/dev/null | sort -u || true)"
 PROXY_PID=""
 show_cleanup() {

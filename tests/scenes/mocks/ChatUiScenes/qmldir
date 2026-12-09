@@ -1,3 +1,4 @@
 module ChatUiScenes
 MockLogos 1.0 MockLogos.qml
+DesignTeamLogos 1.0 DesignTeamLogos.qml
 Shot 1.0 Shot.qml

@@ -117,6 +117,8 @@ public:
     QList<QStringList> membersAdded;
     // The delivery_preset init was called with.
     QString initialisedPreset;
+    // How many times init was called.
+    int initCalls = 0;
     // What get_debug_data answers, and how many times it was asked.
     QVariantMap debugData;
     int debugDataReads = 0;
@@ -148,6 +150,7 @@ public:
 
     LogosResult init(const ChatConfig& config, logos::CallError* = nullptr)
     {
+        ++initCalls;
         initialisedPreset = config.delivery_preset.value_or(QString());
         m_initialised = true;
         return {true, {}, {}};

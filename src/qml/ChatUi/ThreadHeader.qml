@@ -3,6 +3,8 @@ import QtQuick.Layouts
 
 import Logos.Theme
 import Logos.Controls
+import Logos.Icons
+import Logos.Layouts
 
 // The open conversation's identity above its thread: its avatar, its name, one
 // line of description, who is in it, and the toggle for the rest of its facts.
@@ -23,31 +25,46 @@ Rectangle {
     property int memberCount: 0
     // Whether the details panel this toggle opens is showing.
     property bool detailsShown: false
+    // Whether ‹ shows, for a thread that is a page over the conversations.
+    property bool canGoBack: false
 
     signal detailsToggled
+    signal backRequested
 
     implicitWidth: 400
-    implicitHeight: 76
+    implicitHeight: Math.max(76, layout.implicitHeight + 2 * Theme.spacing.medium)
     color: "transparent"
     clip: true
 
-    RowLayout {
-        anchors.fill: parent
-        anchors.leftMargin: Theme.spacing.xlarge
+    LogosItemLayout {
+        id: layout
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.leftMargin: root.canGoBack ? Theme.spacing.small : Theme.spacing.xlarge
         anchors.rightMargin: Theme.spacing.xlarge
-        spacing: Theme.spacing.medium
 
-        Avatar {
-            initials: root.avatarInitials
-            ramp: root.avatarRamp
-            isGroup: root.isGroup
-            Layout.alignment: Qt.AlignVCenter
-        }
+        leading: [
+            ChatIconButton {
+                id: backButton
+                objectName: "threadBackButton"
+                visible: root.canGoBack
+                flat: true
+                iconSource: LogosIcons.back
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Back")
+                onClicked: root.backRequested()
+            },
+            Avatar {
+                initials: root.avatarInitials
+                ramp: root.avatarRamp
+                isGroup: root.isGroup
+            }
+        ]
 
         ColumnLayout {
-            Layout.fillWidth: true
             // With only the title showing, the column's own maximum would be the
-            // title's width, and the row would spread the slack around it.
+            // title's width, and the line would spread the slack around it.
             Layout.maximumWidth: Number.POSITIVE_INFINITY
             spacing: 2
 
@@ -107,15 +124,14 @@ Rectangle {
             }
         }
 
-        Facepile {
+        meta: Facepile {
             visible: root.isGroup && root.memberCount > 0
             memberModel: root.memberModel
             memberCount: root.memberCount
             ringColor: Theme.palette.background
-            Layout.alignment: Qt.AlignVCenter
         }
 
-        ChatIconButton {
+        trailing: ChatIconButton {
             id: detailsButton
             objectName: "detailsButton"
             lit: root.detailsShown
@@ -124,7 +140,6 @@ Rectangle {
             //: Button that shows the conversation's details
             Accessible.name: qsTr("Details")
             onClicked: root.detailsToggled()
-            Layout.alignment: Qt.AlignVCenter
 
             LogosToolTip {
                 text: qsTr("Details")

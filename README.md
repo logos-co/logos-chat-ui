@@ -19,6 +19,13 @@ the conversation's details are open:
 - **Message thread** (center) — a header naming the conversation and who is in it, the messages, and the composer; an incoming message carries its sender's avatar and name where a run of theirs begins
 - **Right column** — the group's roster with **Add members** pinned to its foot, and the conversation's **Details** panel above it while the header's toggle is on
 
+On a phone's width the same cards are pages: the conversations are the page, a
+conversation opens in their place with ‹ back to them, and the header's
+**Details** toggle opens its details and roster as a page over the thread. A
+thread too narrow to share its width (under about 600 px of its own) keeps the
+list beside it, and the details and roster are a page over the thread there
+too.
+
 Core functionality:
 
 - **Identity** — Chat makes an account on its first start and keeps it in its session directory, so the address and the name stay across restarts; the account card at the foot of the sidebar shows the account's name, or a link to add one, its short form and its connection state
@@ -53,10 +60,10 @@ nix run
 
 # With local workspace overrides (if testing local changes)
 nix run --override-input chat_module path:../logos-chat-module \
-        --override-input chat_module/logos-module-builder path:../logos-module-builder
+        --override-input logos-module-builder path:../logos-module-builder
 ```
 
-The standalone app starts Logos Core, loads `capability_module` and `chat_module`, then launches the QML UI via an isolated `ui-host` process.
+The standalone app starts Logos Core, loads `capability_module` and `chat_module`, then launches the QML UI, whose backend runs as the core module `chat_ui_backend`.
 
 ### Running multiple instances on one machine
 
@@ -96,8 +103,7 @@ copy one window's address from its account card and paste it into another
 panel for a group). For
 the full walkthrough with screenshots, and the scripted drivers that automate it
 (`doctests/exchange/run-exchange.sh` for a two-party exchange,
-`doctests/group/run-group.sh` for a three-party group that also fetches a
-missed message from Store), see
+`doctests/group/run-group.sh` for a three-party group), see
 [Two-instance message exchange](docs/two-instance-exchange.md).
 
 ### In Basecamp
@@ -156,7 +162,7 @@ requires an RLN chain that has no Windows build.
   [Run the automated message-exchange test](doctests/chat-ui-exchange.test.yaml)
   (the real two-party round-trip, captured) and
   [Run the automated group-chat test](doctests/chat-ui-group.test.yaml)
-  (a real three-party group, with a missed message fetched from Store, captured).
+  (a real three-party group, captured).
   Their pull-request runs join the local delivery fleet the chat module's own
   doc-tests use, through `LOGOS_CHAT_DELIVERY_CONFIG_PATH`, and a nightly run
   joins `logos.dev`.
@@ -209,7 +215,7 @@ view module.
 | File | Role |
 |------|------|
 | `ChatBackend.rep` | Defines the C++/QML boundary — `ChatStatus` enum, state props, lifecycle slots, signals |
-| `ChatBackend` | Derives `ChatBackendSimpleSource` + `LogosUiPluginContext`; initialises the module and subscribes to `chat_module` events in `onContextReady()`; drives the three models |
+| `ChatBackend` | Derives `ChatBackendSimpleSource` + `LogosModuleContext`; initialises the module and subscribes to `chat_module` events in `onContextReady()`; drives the three models |
 | `ConversationListModel` | A row per conversation: its id, display name (a direct conversation's comes from its peer), kind, description, last activity and the label for it, message preview, unread count, avatar, the peer's short address |
 | `MessageListModel` | A row per message: sender, content, timestamp and the label for it, whether it is yours, where a run of one sender and a new day begin, avatar, the sender's name |
 | `MemberListModel` | A row per member: address, label, whether it is you, whether the invite is still uncommitted, avatar, the account's name |
@@ -223,10 +229,10 @@ view module.
 ## Logs
 
 Two writers keep a log of this run, both in the chat module's instance
-directory. The chat module was assigned that directory; this view borrows it,
-because the platform assigns a view module none of its own
-(`LogosUiPluginContext` has no `instancePersistencePath`) and picking one would
-mean two instances of the app writing into the same folder. The developer
+directory. The chat module was assigned that directory; this app's backend
+borrows it, as it did when it ran in `ui-host`, which assigns no directory of its
+own. As a core module the backend now has one (`instancePersistencePath()`),
+but does not write there yet. The developer
 tools' **Logs** tab lists both, one writer at a time, beside the **Errors** tab
 with every failure the run reported. The icon that opens them counts the
 failures nobody has looked at yet.
