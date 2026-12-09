@@ -14,6 +14,9 @@
     "view-naming",
     "view-offline",
     "view-online-empty",
+    "view-phone-details",
+    "view-phone-list",
+    "view-phone-thread",
     "view-unknown-network-dialog"
   ],
   "changed": [],
