@@ -6,17 +6,17 @@
         "logos-module-builder": "logos-module-builder_20"
       },
       "locked": {
-        "lastModified": 1796089445,
-        "narHash": "sha256-4+lqEOQmIUEHrBntxXrCH0WXy+s6XBQ9KLWlY69x8is=",
+        "lastModified": 1796901836,
+        "narHash": "sha256-FlmIT3Qpe2lTfk8GHwme8TgZsyDKZ4Buesyo0AJZxtY=",
         "owner": "logos-co",
         "repo": "logos-chat-module",
-        "rev": "b8ef1310b3040f3621652b2b51ba80ecc0fdd925",
+        "rev": "164f51092824ae5a3b06a6496b199cbeae7a13d1",
         "type": "github"
       },
       "original": {
         "owner": "logos-co",
+        "ref": "v0.4.1",
         "repo": "logos-chat-module",
-        "rev": "b8ef1310b3040f3621652b2b51ba80ecc0fdd925",
         "type": "github"
       }
     },
@@ -6740,16 +6740,16 @@
         "rln_module": "rln_module"
       },
       "locked": {
-        "lastModified": 1796087236,
-        "narHash": "sha256-Yj1lYS2bVM4Dc6OzzOeEoA6UoH6Q9kRhwal5bX2RXTE=",
+        "lastModified": 1796857386,
+        "narHash": "sha256-A2K3kjyePpd2lH4HaR8rW+X8VxCRi3aPciINdKdVu1o=",
         "owner": "logos-co",
         "repo": "logos-delivery-module",
-        "rev": "acfe1027050fd5eb9e6283daec77ba41634a5473",
+        "rev": "087f04a349b6e2c16ba1790246cd6dbea31cf02e",
         "type": "github"
       },
       "original": {
         "owner": "logos-co",
-        "ref": "v0.4.0",
+        "ref": "v0.4.1",
         "repo": "logos-delivery-module",
         "type": "github"
       }
