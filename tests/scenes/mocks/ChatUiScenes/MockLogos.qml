@@ -11,10 +11,10 @@ QtObject {
     property ListModel members: ListModel {}
 
     function module(name) {
-        return name === "chat_ui" ? backend : null;
+        return (name === "chat_ui" || name === "chat_ui_persist") ? backend : null;
     }
     function model(module, prop) {
-        if (module !== "chat_ui")
+        if (module !== "chat_ui" && module !== "chat_ui_persist")
             return null;
         return ({
                 conversationModel: conversations,
