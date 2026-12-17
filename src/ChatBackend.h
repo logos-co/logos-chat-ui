@@ -43,7 +43,7 @@ public slots:
     void addGroupMembers(QString conversationId, QStringList peerAddresses) override;
     void sendMessage(QString conversationId, QString content) override;
     void openInFileverse(QString conversationId, QString title) override;
-    void joinFileverseDoc(QString conversationId, QString joinId) override;
+    void joinFileverseDoc(QString conversationId, QString joinId, QString title) override;
     void selectConversation(QString conversationId) override;
     void saveMyAccountName(QString name) override;
     // Reloads the current conversation's roster into memberModel. A synchronous

@@ -259,8 +259,8 @@ Rectangle {
                     onDetailsRequested: root.detailsShown = !root.detailsShown
                     fileverseNotice: store.fileverseNotice
                     onFileverseRequested: store.openInFileverse(root.selectedConversationId, root.selectedDisplayName)
-                    onFileverseJoinRequested: function (joinId) {
-                        store.joinFileverseDoc(root.selectedConversationId, joinId);
+                    onFileverseJoinRequested: function (joinId, title) {
+                        store.joinFileverseDoc(root.selectedConversationId, joinId, title);
                     }
                 }
 

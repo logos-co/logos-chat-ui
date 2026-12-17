@@ -676,7 +676,7 @@ namespace {
 // this app runs on.
 constexpr const char* kChatModuleName = "chat_module_persist";
 // What marks a join line in a group, followed by the join id.
-const QString kFileverseMark = QStringLiteral("fvdoc:");
+const QString kFileverseMark = QStringLiteral("fileverse-doc:");
 }
 
 void ChatBackend::callFileverse(const QString& method, const QStringList& args,
@@ -725,7 +725,7 @@ void ChatBackend::openInFileverse(QString conversationId, QString title)
     if (title.trimmed().isEmpty()) title = QStringLiteral("Group notes");
     setFileverseNotice(QStringLiteral("Creating a Fileverse document for this chat…"));
     QPointer<ChatBackend> self(this);
-    callFileverse(QStringLiteral("openChatDoc"),
+    callFileverse(QStringLiteral("open_chat_doc"),
                   { conversationId, title, QString::fromLatin1(kChatModuleName) },
                   [self, conversationId, title](bool ok, QVariantMap result, QString error) {
         if (!self) return;
@@ -737,23 +737,23 @@ void ChatBackend::openInFileverse(QString conversationId, QString title)
         if (!joinId.isEmpty())
             self->sendMessage(conversationId,
                               QStringLiteral("📄 %1 — open in Fileverse: %2%3").arg(title, kFileverseMark, joinId));
-        self->setFileverseNotice(QStringLiteral("“%1” is ready in Fileverse, with this chat beside it. "
+        self->setFileverseNotice(QStringLiteral("“%1” is ready — open Fileverse to see it, with this chat beside it. "
                                                 "The others can open it from the message in the chat.").arg(title));
     });
 }
 
-void ChatBackend::joinFileverseDoc(QString conversationId, QString joinId)
+void ChatBackend::joinFileverseDoc(QString conversationId, QString joinId, QString title)
 {
     joinId = joinId.trimmed();
     if (joinId.startsWith(kFileverseMark)) joinId = joinId.mid(kFileverseMark.size());
     if (conversationId.isEmpty() || joinId.isEmpty()) return;
     setFileverseNotice(QStringLiteral("Opening the document in Fileverse…"));
     QPointer<ChatBackend> self(this);
-    callFileverse(QStringLiteral("joinChatDoc"),
-                  { joinId, conversationId, QString::fromLatin1(kChatModuleName) },
+    callFileverse(QStringLiteral("join_chat_doc"),
+                  { joinId, conversationId, QString::fromLatin1(kChatModuleName), title },
                   [self](bool ok, QVariantMap, QString error) {
         if (!self) return;
-        self->setFileverseNotice(ok ? QStringLiteral("The document is open in Fileverse, with this chat beside it.")
+        self->setFileverseNotice(ok ? QStringLiteral("Ready — open Fileverse to see the document, with this chat beside it.")
                                     : QStringLiteral("Fileverse couldn't open the document: ") + error);
     });
 }

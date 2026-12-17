@@ -24,10 +24,15 @@ Item {
     property bool groupContext: false
     // A Fileverse join line's id (test build), empty for any other message.
     readonly property string fileverseJoinId: {
-        const i = root.content.indexOf("fvdoc:");
-        return i < 0 ? "" : root.content.substring(i + 6).trim().split(/\s/)[0];
+        const i = root.content.indexOf("fileverse-doc:");
+        return i < 0 ? "" : root.content.substring(i + 14).trim().split(/\s/)[0];
     }
-    signal fileverseJoinRequested(string joinId)
+    // The document's title, from a join line "📄 <title> — open in Fileverse: …".
+    readonly property string fileverseTitle: {
+        const m = root.content.match(/^📄 (.*) — open in Fileverse:/);
+        return m ? m[1] : "";
+    }
+    signal fileverseJoinRequested(string joinId, string title)
     // Neighbour-derived roles: suppress a repeated sender label within a run of
     // messages, and head a new calendar day with a separator above the bubble.
     required property bool sameSenderAsPrevious
@@ -181,7 +186,7 @@ Item {
                 visible: root.fileverseJoinId !== ""
                 implicitHeight: 30
                 text: qsTr("Open in Fileverse")
-                onClicked: root.fileverseJoinRequested(root.fileverseJoinId)
+                onClicked: root.fileverseJoinRequested(root.fileverseJoinId, root.fileverseTitle)
             }
 
             RowLayout {

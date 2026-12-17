@@ -102,7 +102,7 @@ class ChatBackend
     // then posts the document's join line into the group so the others can open it.
     SLOT(void openInFileverse(QString conversationId, QString title))
     // Opens, in Fileverse, the document a join line in this group names.
-    SLOT(void joinFileverseDoc(QString conversationId, QString joinId))
+    SLOT(void joinFileverseDoc(QString conversationId, QString joinId, QString title))
     SLOT(void createConversation(QString peerAddress))
     SLOT(void createGroupConversation(QString name, QString description))
     SLOT(void addGroupMembers(QString conversationId, QStringList peerAddresses))

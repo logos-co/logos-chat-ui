@@ -100,9 +100,9 @@ QtObject {
         if (backend && conversationId !== "")
             backend.openInFileverse(conversationId, title);
     }
-    function joinFileverseDoc(conversationId, joinId) {
+    function joinFileverseDoc(conversationId, joinId, title) {
         if (backend && conversationId !== "")
-            backend.joinFileverseDoc(conversationId, joinId);
+            backend.joinFileverseDoc(conversationId, joinId, title);
     }
     function sendMessage(conversationId, text) {
         if (backend && conversationId !== "")

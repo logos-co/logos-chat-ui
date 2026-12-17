@@ -55,7 +55,7 @@ Rectangle {
     // Requests the conversation's details; emitted from the header's toggle.
     signal detailsRequested
     signal fileverseRequested
-    signal fileverseJoinRequested(string joinId)
+    signal fileverseJoinRequested(string joinId, string title)
     property string fileverseNotice: ""
     signal backRequested
 
@@ -202,8 +202,8 @@ Rectangle {
                         messageMenu.copyText = text;
                         messageMenu.popup();
                     }
-                    onFileverseJoinRequested: function (joinId) {
-                        root.fileverseJoinRequested(joinId);
+                    onFileverseJoinRequested: function (joinId, title) {
+                        root.fileverseJoinRequested(joinId, title);
                     }
                 }
             }
