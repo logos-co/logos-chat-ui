@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "qml-inspector": {
+      "command": "nix",
+      "args": [
+        "run",
+        "github:logos-co/logos-qt-mcp/89d1d498d37700ccdc864fe93cd98ec840f95ffb#mcp-server"
+      ],
+      "env": {
+        "QML_INSPECTOR_HOST": "localhost",
+        "QML_INSPECTOR_PORT": "3768"
+      }
+    }
+  }
+}

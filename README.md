@@ -106,6 +106,28 @@ the full walkthrough with screenshots, and the scripted drivers that automate it
 `doctests/group/run-group.sh` for a three-party group), see
 [Two-instance message exchange](docs/two-instance-exchange.md).
 
+### Driving it from an AI agent (MCP)
+
+The standalone app embeds the [logos-qt-mcp](https://github.com/logos-co/logos-qt-mcp)
+QML inspector on port 3768. The repo's [`.mcp.json`](.mcp.json) registers its MCP
+server as `qml-inspector`, so an MCP client started in this directory, such as
+Claude Code, can read the view's object tree, click, type, evaluate QML and take
+screenshots of a running instance:
+
+```bash
+# 1. start the app
+nix run
+
+# 2. in another terminal, from the repo root
+claude    # approve the project's `qml-inspector` server when asked
+```
+
+The server is fetched and built by `nix run` the first time it starts; to keep
+that out of the client's startup timeout, build it once beforehand with
+`nix build github:logos-co/logos-qt-mcp/89d1d498d37700ccdc864fe93cd98ec840f95ffb#mcp-server --no-link`.
+To drive another instance, start it with a distinct `QML_INSPECTOR_PORT` and
+point the server's `QML_INSPECTOR_PORT` at it.
+
 ### In Basecamp
 
 Build the `.lgx` package and install it:
