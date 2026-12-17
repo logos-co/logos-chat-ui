@@ -401,7 +401,7 @@ void ChatBackend::reportFailure(const QString& action, const QString& reason)
 
 void ChatBackend::subscribeToEvents()
 {
-    auto& chat = modules().chat_module;
+    auto& chat = modules().chat_module_persist;
     chat.on(QStringLiteral("message_received"),
             [this](const QVariantList& a) { applyMessageReceived(a); });
     chat.on(QStringLiteral("message_sent"),
