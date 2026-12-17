@@ -26,6 +26,8 @@ Rectangle {
     // not for as long as a selection is being loaded, and the rows standing in
     // the model meanwhile are the ones left behind by the previous conversation.
     required property bool ready
+    // A member is ahead and this installation is catching up, so it adds no one.
+    property bool catchingUp: false
 
     // Emitted when the user asks to add a member; the caller collects the address.
     signal addMemberRequested
@@ -172,7 +174,7 @@ Rectangle {
             leadingIcon.source: Qt.resolvedUrl("icons/add-member.png")
             leadingIcon.size: 18
             leadingIcon.color: Theme.palette.text
-            enabled: root.running
+            enabled: root.running && !root.catchingUp
             onClicked: root.addMemberRequested()
             Layout.fillWidth: true
             Layout.preferredHeight: 40

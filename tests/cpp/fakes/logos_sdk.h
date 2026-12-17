@@ -74,6 +74,11 @@ public:
         QString address{};
         bool pending{};
     };
+    struct GroupSync {
+        QString state{};
+        QString rejoin{};
+        qlonglong rejoin_wait_ms{};
+    };
     struct ChatConfig {
         std::optional<QString> delivery_preset{};
         std::optional<QString> log_level{};
@@ -122,6 +127,11 @@ public:
     // What get_debug_data answers, and how many times it was asked.
     QVariantMap debugData;
     int debugDataReads = 0;
+    // What get_group_sync answers, for every conversation.
+    GroupSync groupSync{ QStringLiteral("unknown"), QStringLiteral("none"), 0 };
+    // The outcome rejoin_group answers, and the conversations it was asked for.
+    QString rejoinOutcome = QStringLiteral("requested");
+    QStringList rejoinsAsked;
 
     void goOnline()
     {
@@ -238,6 +248,13 @@ public:
     {
         ++debugDataReads;
         return {true, debugData, {}};
+    }
+
+    GroupSync get_group_sync(const QString&, logos::CallError* = nullptr) { return groupSync; }
+    LogosResult rejoin_group(const QString& conversationId, logos::CallError* = nullptr)
+    {
+        rejoinsAsked.append(conversationId);
+        return {true, QVariantMap{{QStringLiteral("outcome"), rejoinOutcome}}, {}};
     }
 
 private:

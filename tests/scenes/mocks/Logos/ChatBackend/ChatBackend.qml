@@ -12,6 +12,20 @@ QtObject {
         Error,
         Offline
     }
+    enum SyncState {
+        SyncUnknown,
+        SyncSynced,
+        SyncLagging,
+        SyncSuspect,
+        SyncForked
+    }
+    enum Rejoin {
+        RejoinNone,
+        RejoinWaiting,
+        RejoinUnanswered,
+        RejoinNoOneToAsk,
+        RejoinBackIn
+    }
 
     property int chatStatus: ChatBackend.Stopped
     property bool deliveryAdopted: false
@@ -40,6 +54,8 @@ QtObject {
     property var errors: []
     property var debugData: ({})
     property bool debugDataShown: false
+    property int currentSync: ChatBackend.SyncUnknown
+    property int currentRejoin: ChatBackend.RejoinNone
 
     signal sendFailed(string conversationId, string content)
     signal error(string message)
@@ -64,5 +80,9 @@ QtObject {
     function refreshSessionLogs() {
     }
     function refreshDebugData() {
+    }
+    function rejoinGroup(conversationId: string) {
+    }
+    function dismissRejoined(conversationId: string) {
     }
 }

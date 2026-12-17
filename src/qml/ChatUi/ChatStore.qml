@@ -40,6 +40,27 @@ QtObject {
     readonly property bool currentHistoryOnly: backend ? backend.currentHistoryOnly : false
     // The protocol the current conversation runs ("GroupV3").
     readonly property string currentProtocol: backend ? backend.currentProtocol : ""
+    // The current group's standing with its other members.
+    readonly property bool currentLagging: backend ? backend.currentSync === ChatBackend.SyncLagging : false
+    readonly property bool currentForked: backend ? backend.currentSync === ChatBackend.SyncForked : false
+    // Where bringing this installation back into the current group stands, as
+    // RejoinBar names it.
+    readonly property string currentRejoin: {
+        if (!backend)
+            return "";
+        switch (backend.currentRejoin) {
+        case ChatBackend.RejoinWaiting:
+            return "waiting";
+        case ChatBackend.RejoinUnanswered:
+            return "unanswered";
+        case ChatBackend.RejoinNoOneToAsk:
+            return "noOneToAsk";
+        case ChatBackend.RejoinBackIn:
+            return "backIn";
+        default:
+            return "";
+        }
+    }
     // Only GroupV3 reports when another member received a message.
     readonly property bool currentTracksDelivery: currentProtocol === "GroupV3"
     // This account's own address, empty until the module has initialised, and
@@ -110,6 +131,14 @@ QtObject {
     function addMembers(conversationId, addresses) {
         if (backend && conversationId !== "")
             backend.addGroupMembers(conversationId, addresses);
+    }
+    function rejoinGroup(conversationId) {
+        if (backend && conversationId !== "")
+            backend.rejoinGroup(conversationId);
+    }
+    function dismissRejoined(conversationId) {
+        if (backend && conversationId !== "")
+            backend.dismissRejoined(conversationId);
     }
     function saveMyAccountName(name) {
         if (backend)

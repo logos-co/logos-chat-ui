@@ -509,6 +509,14 @@ Item {
         signalName: "addMemberRequested"
     }
     SignalSpy {
+        id: rejoinRequestedSpy
+        signalName: "rejoinRequested"
+    }
+    SignalSpy {
+        id: rejoinDismissedSpy
+        signalName: "rejoinDismissed"
+    }
+    SignalSpy {
         id: conversationSelectedSpy
         signalName: "conversationSelected"
     }
@@ -904,6 +912,65 @@ Item {
             verify(!composer.visible, "a kept conversation has no composer");
             verify(notice.visible, "the notice says why");
             verify(findField(pane, "threadList").visible, "its messages still show");
+        }
+
+        // Out of sync with a group, a bar stands where the composer was and
+        // offers the rejoin; once back in, the bar sits above the composer.
+        function test_threadPaneRejoin() {
+            const pane = createTemporaryObject(messageThreadPaneC, testRoot);
+            verify(pane, "the thread pane must instantiate");
+            pane.width = 400;
+            pane.height = 300;
+            const composer = findField(pane, "composer");
+            const bar = findField(pane, "rejoinBar");
+            const button = findField(pane, "rejoinButton");
+            verify(composer && bar && button, "the composer, the bar and its button must be reachable");
+            verify(!bar.visible, "a group in step shows no bar");
+
+            pane.forked = true;
+            verify(!composer.visible, "out of sync, the composer goes");
+            verify(bar.visible, "and the bar takes its place");
+            compare(findField(pane, "rejoinTitle").text, "You're out of sync with this group");
+            rejoinRequestedSpy.target = pane;
+            rejoinRequestedSpy.clear();
+            button.clicked();
+            compare(rejoinRequestedSpy.count, 1, "the button asks to rejoin");
+
+            pane.rejoin = "waiting";
+            verify(!button.enabled, "nothing more to ask while a member may answer");
+            compare(button.text, "Waiting…");
+            pane.rejoin = "unanswered";
+            verify(button.enabled, "an unanswered ask can go to another member");
+            compare(findField(pane, "rejoinTitle").text, "No one answered");
+            pane.rejoin = "noOneToAsk";
+            compare(findField(pane, "rejoinTitle").text, "No one can bring you back in yet");
+
+            pane.forked = false;
+            pane.rejoin = "backIn";
+            verify(composer.visible, "back in, the composer returns");
+            verify(bar.visible, "with the note above it");
+            verify(!button.visible, "and nothing to rejoin");
+            rejoinDismissedSpy.target = pane;
+            rejoinDismissedSpy.clear();
+            findField(pane, "rejoinDismissButton").clicked();
+            compare(rejoinDismissedSpy.count, 1, "the note can be dismissed");
+
+            pane.rejoin = "";
+            verify(!bar.visible, "a group in step again shows no bar");
+        }
+
+        // Catching up is noted beside the name only once it has lasted a while.
+        function test_threadHeaderCatchingUp() {
+            const header = createTemporaryObject(threadHeaderC, testRoot);
+            verify(header, "the header must instantiate");
+            const chip = findField(header, "catchingUpChip");
+            verify(chip, "the chip must be reachable");
+            verify(!chip.visible, "a group in step has no chip");
+            header.catchingUp = true;
+            verify(!chip.visible, "a short catch-up shows nothing");
+            tryVerify(() => chip.visible, 5000, "a lasting one shows the chip");
+            header.catchingUp = false;
+            verify(!chip.visible, "caught up, the chip goes");
         }
 
         // A sent message comes into view from wherever the thread had been
@@ -1908,6 +1975,9 @@ Item {
             pane.running = false;
             verify(!btn.enabled, "disabled while not running");
             pane.running = true;
+            pane.catchingUp = true;
+            verify(!btn.enabled, "disabled while catching up");
+            pane.catchingUp = false;
 
             addMemberReqSpy.target = pane;
             addMemberReqSpy.clear();

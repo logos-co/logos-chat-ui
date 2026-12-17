@@ -64,6 +64,8 @@ private slots:
     void loadsNothingForAConversationDeletedWhileLoading();
     void listsTheMembersOfTheConversationSelectedDuringTheirRead();
     void keepsTheMembersThatChangedDuringARead();
+    void showsWhereARejoinStands();
+    void notesARejoinUntilDismissedOrForkedAgain();
 
 private:
     QTemporaryDir m_logs;
@@ -998,6 +1000,74 @@ void TestChatBackend::keepsTheMembersThatChangedDuringARead()
     QTRY_VERIFY_WITH_TIMEOUT(joined, 1000);
 
     QCOMPARE(backend.memberModel()->rowCount(), 2);
+}
+
+// A group on screen, out of sync with its other members.
+static void openForkedGroup(LogosModules& modules)
+{
+    modules.chat_module.deliveryState = QStringLiteral("online");
+    ChatModule::Conversation group;
+    group.convo_id = QStringLiteral("group");
+    group.kind = QStringLiteral("group");
+    group.protocol = QStringLiteral("GroupV3");
+    modules.chat_module.conversations = { group };
+    modules.chat_module.groupSync = { QStringLiteral("forked"), QStringLiteral("none"), 0 };
+}
+
+// A forked group shows how its rejoin stands: not asked, nobody to ask,
+// waiting, then unanswered once the wait is over.
+void TestChatBackend::showsWhereARejoinStands()
+{
+    LogosModules modules;
+    place(modules);
+    openForkedGroup(modules);
+
+    ChatBackend backend;
+    load(backend, modules);
+    backend.selectConversation(QStringLiteral("group"));
+    QCOMPARE(backend.currentSync(), ChatBackendSimpleSource::SyncForked);
+    QCOMPARE(backend.currentRejoin(), ChatBackendSimpleSource::RejoinNone);
+
+    modules.chat_module.rejoinOutcome = QStringLiteral("no_one_to_ask");
+    backend.rejoinGroup(QStringLiteral("group"));
+    QCOMPARE(backend.currentRejoin(), ChatBackendSimpleSource::RejoinNoOneToAsk);
+
+    modules.chat_module.rejoinOutcome = QStringLiteral("requested");
+    modules.chat_module.groupSync = { QStringLiteral("forked"), QStringLiteral("waiting"), 50 };
+    backend.rejoinGroup(QStringLiteral("group"));
+    QCOMPARE(backend.currentRejoin(), ChatBackendSimpleSource::RejoinWaiting);
+    QCOMPARE(modules.chat_module.rejoinsAsked, QStringList({ QStringLiteral("group"), QStringLiteral("group") }));
+
+    modules.chat_module.groupSync = { QStringLiteral("forked"), QStringLiteral("unanswered"), 0 };
+    QTRY_COMPARE_WITH_TIMEOUT(backend.currentRejoin(), ChatBackendSimpleSource::RejoinUnanswered, 1000);
+}
+
+// A landed rejoin is noted until dismissed, or until the group forks again.
+void TestChatBackend::notesARejoinUntilDismissedOrForkedAgain()
+{
+    LogosModules modules;
+    place(modules);
+    openForkedGroup(modules);
+
+    ChatBackend backend;
+    load(backend, modules);
+    backend.selectConversation(QStringLiteral("group"));
+
+    modules.chat_module.groupSync = { QStringLiteral("synced"), QStringLiteral("none"), 0 };
+    modules.chat_module.emitEvent(QStringLiteral("group_rejoined"), { QStringLiteral("group") });
+    QTRY_COMPARE_WITH_TIMEOUT(backend.currentRejoin(), ChatBackendSimpleSource::RejoinBackIn, 1000);
+    QCOMPARE(backend.currentSync(), ChatBackendSimpleSource::SyncSynced);
+
+    backend.dismissRejoined(QStringLiteral("group"));
+    QCOMPARE(backend.currentRejoin(), ChatBackendSimpleSource::RejoinNone);
+
+    modules.chat_module.emitEvent(QStringLiteral("group_rejoined"), { QStringLiteral("group") });
+    QTRY_COMPARE_WITH_TIMEOUT(backend.currentRejoin(), ChatBackendSimpleSource::RejoinBackIn, 1000);
+    modules.chat_module.groupSync = { QStringLiteral("forked"), QStringLiteral("none"), 0 };
+    modules.chat_module.emitEvent(QStringLiteral("group_sync_changed"),
+                                  { QStringLiteral("group"), QStringLiteral("forked") });
+    QTRY_COMPARE_WITH_TIMEOUT(backend.currentSync(), ChatBackendSimpleSource::SyncForked, 1000);
+    QCOMPARE(backend.currentRejoin(), ChatBackendSimpleSource::RejoinNone);
 }
 
 QTEST_MAIN(TestChatBackend)

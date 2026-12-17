@@ -2,6 +2,7 @@
 #define CHAT_BACKEND_H
 
 #include <QObject>
+#include <QSet>
 #include <QSortFilterProxyModel>
 #include <QString>
 #include <QTimer>
@@ -52,6 +53,8 @@ public slots:
     // A synchronous module read, so never call it from inside a module event
     // callback without deferToEventLoop.
     void refreshDebugData() override;
+    void rejoinGroup(QString conversationId) override;
+    void dismissRejoined(QString conversationId) override;
 
 private:
     void initialiseModule();
@@ -91,6 +94,10 @@ private:
     // as backend properties for the QML view to bind — see the .cpp for why the
     // view can't read them off the model directly.
     void syncCurrentConversationMeta();
+    // Reads the current group's sync state and rejoin request into currentSync
+    // and currentRejoin. A synchronous module read, so never call it from
+    // inside a module event callback without deferToEventLoop.
+    void refreshGroupSync();
     // Loads a conversation's messages into messageModel and marks it loaded.
     // Leaves both as they were when the module could not be read, or when the
     // conversation stopped being current or a later load started while the
@@ -114,6 +121,8 @@ private:
     void applyConversationUpdated(const QVariantList& args);
     void applyMembersChanged(const QVariantList& args);
     void applyConversationDeleted(const QVariantList& args);
+    void applyGroupSyncChanged(const QVariantList& args);
+    void applyGroupRejoined(const QVariantList& args);
     // Re-reads the debug data after an event in `convoId`, while it is shown
     // and on screen.
     void refreshDebugDataAfter(const QString& convoId);
@@ -132,6 +141,14 @@ private:
     // started while it waited.
     quint64 m_threadLoads = 0;
     quint64 m_memberLoads = 0;
+    quint64 m_syncLoads = 0;
+    // Forked groups whose last rejoin found no member to ask.
+    QSet<QString> m_noOneToAsk;
+    // Groups rejoined since their note was dismissed or they forked again.
+    QSet<QString> m_rejoined;
+    // Reads the sync state again when a waiting rejoin request may have gone
+    // unanswered.
+    QTimer* m_rejoinWait = nullptr;
     // Set once the initial snapshot has loaded; gates the reconnect resync in
     // applyDeliveryState so it doesn't fire during initial setup.
     bool m_initialSnapshotDone = false;

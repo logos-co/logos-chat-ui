@@ -46,6 +46,11 @@ Rectangle {
     // Whether the thread reports when another member received a message, as
     // only GroupV3 does.
     property bool tracksDelivery: false
+    // A group this installation is catching up with, or is out of sync with,
+    // and where bringing it back in stands (see RejoinBar).
+    property bool catchingUp: false
+    property bool forked: false
+    property string rejoin: ""
 
     // Whether the thread is a page over the conversations, which ‹ goes back
     // to.
@@ -55,6 +60,8 @@ Rectangle {
     // Requests the conversation's details; emitted from the header's toggle.
     signal detailsRequested
     signal backRequested
+    signal rejoinRequested
+    signal rejoinDismissed
 
     // Whether the thread may render its rows.
     readonly property bool threadReady: root.hasConversation && root.ready
@@ -149,6 +156,7 @@ Rectangle {
             memberCount: root.memberCount
             detailsShown: root.detailsShown
             canGoBack: root.canGoBack
+            catchingUp: root.catchingUp
             onDetailsToggled: root.detailsRequested()
             onBackRequested: root.backRequested()
         }
@@ -233,10 +241,23 @@ Rectangle {
             }
         }
 
+        RejoinBar {
+            objectName: "rejoinBar"
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.spacing.xlarge
+            Layout.rightMargin: Theme.spacing.xlarge
+            Layout.topMargin: Theme.spacing.medium
+            Layout.bottomMargin: root.forked ? Theme.spacing.large : 0
+            forked: root.forked
+            rejoin: root.rejoin
+            onRejoinRequested: root.rejoinRequested()
+            onDismissed: root.rejoinDismissed()
+        }
+
         MessageComposer {
             id: composer
             objectName: "composer"
-            visible: !root.historyOnly
+            visible: !root.historyOnly && !root.forked
             Layout.fillWidth: true
             Layout.leftMargin: Theme.spacing.xlarge
             Layout.rightMargin: Theme.spacing.xlarge

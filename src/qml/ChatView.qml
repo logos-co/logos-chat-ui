@@ -35,6 +35,10 @@ Rectangle {
     readonly property int selectedAvatarRamp: root.optimisticSelection ? root.optimisticSelection.avatarRamp : store.currentAvatarRamp
     readonly property string selectedPeerLabel: root.optimisticSelection ? root.optimisticSelection.peerLabel : store.currentPeerLabel
     readonly property bool selectedHistoryOnly: root.optimisticSelection ? root.optimisticSelection.historyOnly : store.currentHistoryOnly
+    // The loaded group's standing with its other members; nothing until it loads.
+    readonly property bool selectedLagging: !root.optimisticSelection && store.currentLagging
+    readonly property bool selectedForked: !root.optimisticSelection && store.currentForked
+    readonly property string selectedRejoin: root.optimisticSelection ? "" : store.currentRejoin
     // Whether the models hold the selected conversation's data.
     readonly property bool selectionLoaded: store.loadedConversationId === root.selectedConversationId
     // A group's roster, which a conversation from a previous session does not
@@ -251,6 +255,11 @@ Rectangle {
                     ready: root.selectionLoaded
                     historyOnly: root.selectedHistoryOnly
                     tracksDelivery: store.currentTracksDelivery
+                    catchingUp: root.selectedLagging
+                    forked: root.selectedForked
+                    rejoin: root.selectedRejoin
+                    onRejoinRequested: store.rejoinGroup(root.selectedConversationId)
+                    onRejoinDismissed: store.dismissRejoined(root.selectedConversationId)
                     canGoBack: conversations.showingDetail
                     onBackRequested: conversations.detailOpen = false
                     onMessageSubmitted: function (text) {
@@ -309,6 +318,7 @@ Rectangle {
                                 memberCount: store.memberCount
                                 running: store.running
                                 ready: root.selectionLoaded
+                                catchingUp: root.selectedLagging
                                 onAddMemberRequested: chatPrefs.memberAddExplained ? addMemberDialog.open() : memberAddInfoDialog.open()
                             }
 
