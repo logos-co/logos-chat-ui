@@ -93,6 +93,16 @@ class ChatBackend
     // change.
     PROP(bool debugDataShown READWRITE)
 
+    // Fileverse hand-off (test build). What the last openInFileverse or
+    // joinFileverseDoc is doing or did, for one line under the thread header;
+    // empty when nothing was asked.
+    PROP(QString fileverseNotice READONLY)
+
+    // Asks Fileverse for a new shared document whose team chat is this group,
+    // then posts the document's join line into the group so the others can open it.
+    SLOT(void openInFileverse(QString conversationId, QString title))
+    // Opens, in Fileverse, the document a join line in this group names.
+    SLOT(void joinFileverseDoc(QString conversationId, QString joinId))
     SLOT(void createConversation(QString peerAddress))
     SLOT(void createGroupConversation(QString name, QString description))
     SLOT(void addGroupMembers(QString conversationId, QStringList peerAddresses))

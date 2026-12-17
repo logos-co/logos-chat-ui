@@ -29,6 +29,8 @@ Rectangle {
     property bool canGoBack: false
 
     signal detailsToggled
+    // Open this group in Fileverse (test build).
+    signal fileverseRequested
     signal backRequested
 
     implicitWidth: 400
@@ -131,7 +133,16 @@ Rectangle {
             ringColor: Theme.palette.background
         }
 
-        trailing: ChatIconButton {
+        trailing: Row {
+          spacing: Theme.spacing.small
+          LogosButton {
+            objectName: "openInFileverseButton"
+            visible: root.isGroup
+            implicitHeight: 32
+            text: qsTr("Open in Fileverse")
+            onClicked: root.fileverseRequested()
+          }
+          ChatIconButton {
             id: detailsButton
             objectName: "detailsButton"
             lit: root.detailsShown
@@ -146,6 +157,7 @@ Rectangle {
                 placement: LogosToolTip.Bottom
                 visible: detailsButton.hovered
             }
+          }
         }
     }
 

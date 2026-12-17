@@ -22,6 +22,12 @@ Item {
     required property int avatarRamp
     // Whether the thread is a group; drives the sender label on incoming messages.
     property bool groupContext: false
+    // A Fileverse join line's id (test build), empty for any other message.
+    readonly property string fileverseJoinId: {
+        const i = root.content.indexOf("fvdoc:");
+        return i < 0 ? "" : root.content.substring(i + 6).trim().split(/\s/)[0];
+    }
+    signal fileverseJoinRequested(string joinId)
     // Neighbour-derived roles: suppress a repeated sender label within a run of
     // messages, and head a new calendar day with a separator above the bubble.
     required property bool sameSenderAsPrevious
@@ -168,6 +174,14 @@ Item {
                 selectionColor: root.isMe ? ChatTheme.bubbleOwnSelection : ChatTheme.bubblePeerSelection
                 selectedTextColor: root.isMe ? ChatTheme.bubbleOwnSelectedText : ChatTheme.bubblePeerSelectedText
                 font.pixelSize: Theme.typography.primaryText
+            }
+
+            LogosButton {
+                objectName: "messageOpenInFileverse"
+                visible: root.fileverseJoinId !== ""
+                implicitHeight: 30
+                text: qsTr("Open in Fileverse")
+                onClicked: root.fileverseJoinRequested(root.fileverseJoinId)
             }
 
             RowLayout {

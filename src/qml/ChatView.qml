@@ -257,6 +257,11 @@ Rectangle {
                         store.sendMessage(root.selectedConversationId, text);
                     }
                     onDetailsRequested: root.detailsShown = !root.detailsShown
+                    fileverseNotice: store.fileverseNotice
+                    onFileverseRequested: store.openInFileverse(root.selectedConversationId, root.selectedDisplayName)
+                    onFileverseJoinRequested: function (joinId) {
+                        store.joinFileverseDoc(root.selectedConversationId, joinId);
+                    }
                 }
 
                 panel: Rectangle {

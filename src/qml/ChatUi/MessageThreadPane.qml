@@ -54,6 +54,9 @@ Rectangle {
     signal messageSubmitted(string text)
     // Requests the conversation's details; emitted from the header's toggle.
     signal detailsRequested
+    signal fileverseRequested
+    signal fileverseJoinRequested(string joinId)
+    property string fileverseNotice: ""
     signal backRequested
 
     // Whether the thread may render its rows.
@@ -151,6 +154,19 @@ Rectangle {
             canGoBack: root.canGoBack
             onDetailsToggled: root.detailsRequested()
             onBackRequested: root.backRequested()
+            onFileverseRequested: root.fileverseRequested()
+        }
+
+        LogosText {
+            objectName: "fileverseNotice"
+            visible: root.hasConversation && root.fileverseNotice !== ""
+            text: root.fileverseNotice
+            wrapMode: Text.Wrap
+            color: Theme.palette.textSecondary
+            font.pixelSize: Theme.typography.secondaryText
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.spacing.xlarge
+            Layout.rightMargin: Theme.spacing.xlarge
         }
 
         Item {
@@ -185,6 +201,9 @@ Rectangle {
                     onContextMenuRequested: function (text) {
                         messageMenu.copyText = text;
                         messageMenu.popup();
+                    }
+                    onFileverseJoinRequested: function (joinId) {
+                        root.fileverseJoinRequested(joinId);
                     }
                 }
             }

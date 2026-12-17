@@ -11,10 +11,10 @@ import Logos.ChatBackend 1.0
 QtObject {
     id: root
 
-    readonly property var backend: typeof logos !== "undefined" && logos ? logos.module("chat_ui") : null
-    readonly property var conversationModel: typeof logos !== "undefined" && logos ? logos.model("chat_ui", "conversationModel") : null
-    readonly property var messageModel: typeof logos !== "undefined" && logos ? logos.model("chat_ui", "messageModel") : null
-    readonly property var memberModel: typeof logos !== "undefined" && logos ? logos.model("chat_ui", "memberModel") : null
+    readonly property var backend: typeof logos !== "undefined" && logos ? logos.module("chat_ui_persist") : null
+    readonly property var conversationModel: typeof logos !== "undefined" && logos ? logos.model("chat_ui_persist", "conversationModel") : null
+    readonly property var messageModel: typeof logos !== "undefined" && logos ? logos.model("chat_ui_persist", "messageModel") : null
+    readonly property var memberModel: typeof logos !== "undefined" && logos ? logos.model("chat_ui_persist", "memberModel") : null
 
     readonly property bool online: backend ? backend.chatStatus === ChatBackend.Online : false
     // Delivery's node runs, online or offline, so the actions work.
@@ -94,6 +94,15 @@ QtObject {
     function selectConversation(conversationId) {
         if (backend)
             backend.selectConversation(conversationId);
+    }
+    readonly property string fileverseNotice: backend ? backend.fileverseNotice : ""
+    function openInFileverse(conversationId, title) {
+        if (backend && conversationId !== "")
+            backend.openInFileverse(conversationId, title);
+    }
+    function joinFileverseDoc(conversationId, joinId) {
+        if (backend && conversationId !== "")
+            backend.joinFileverseDoc(conversationId, joinId);
     }
     function sendMessage(conversationId, text) {
         if (backend && conversationId !== "")
