@@ -1,7 +1,7 @@
 {
   "name": "chat_ui_persist",
   "display_name": "Chat (persistence test)",
-  "version": "0.4.2-dev.1",
+  "version": "0.4.2-dev.2",
   "type": "ui_qml",
   "interface": "universal",
   "category": "chat",
@@ -20,6 +20,17 @@
       "version": ">=0.4.0"
     }
   ],
+  "optional_dependencies": [
+    {
+      "name": "fileverse_core",
+      "version": ">=0.23.0"
+    }
+  ],
+  "dependency_overrides": {
+    "fileverse_core": {
+      "file": "contracts/fileverse_core.lidl"
+    }
+  },
   "codegen": {
     "rep": "src/ChatBackend.rep",
     "backend_class": "ChatBackend",
