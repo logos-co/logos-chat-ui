@@ -95,7 +95,7 @@ QtObject {
         if (backend)
             backend.selectConversation(conversationId);
     }
-    readonly property string fileverseNotice: backend ? backend.fileverseNotice : ""
+    readonly property string fileverseNotice: backend && backend.fileverseNotice ? backend.fileverseNotice : ""
     function openInFileverse(conversationId, title) {
         if (backend && conversationId !== "")
             backend.openInFileverse(conversationId, title);
