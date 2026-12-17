@@ -260,10 +260,10 @@ void ChatBackend::initialiseModule()
 {
     setChatStatus(ChatBackendSimpleSource::Initialising);
 
-    ChatModule::ChatConfig config;
+    ChatModulePersist::ChatConfig config;
     config.delivery_preset = deliveryPreset();
     config.log_level = QString::fromLatin1(kChatLogLevel);
-    const LogosResult res = modules().chat_module.init(config);
+    const LogosResult res = modules().chat_module_persist.init(config);
     if (!res.success) {
         const QString reason = res.getError<QString>();
         setChatStatus(ChatBackendSimpleSource::Error);
@@ -295,7 +295,7 @@ void ChatBackend::initialiseModule()
 
     // Seed delivery state from the snapshot in case delivery_state_changed
     // fired during init(), before subscribeToEvents() registered the listener.
-    const ChatModule::Status status = modules().chat_module.status();
+    const ChatModulePersist::Status status = modules().chat_module_persist.status();
     applyDeliveryState(status.delivery_state, status.detail, status.delivery_adopted);
 
     startHealthProbe();
@@ -315,7 +315,7 @@ void ChatBackend::startHealthProbe()
         // Guarded rather than captured raw: the reply arrives on a later turn of
         // the event loop, by which time this backend may be gone.
         QPointer<ChatBackend> self(this);
-        modules().chat_module.healthAsyncResult([self](const logos::AsyncResult<bool>& answer) {
+        modules().chat_module_persist.healthAsyncResult([self](const logos::AsyncResult<bool>& answer) {
             if (self)
                 self->onHealthAnswer(answer.ok(), answer.error.code == "object_unavailable");
         }, Timeout(kHealthTimeoutMs));
@@ -333,7 +333,7 @@ void ChatBackend::onHealthAnswer(bool answered, bool unreachable)
         // whole recovery. Deferred, since status() is a synchronous read.
         if (gone) {
             deferToEventLoop([this] {
-                const ChatModule::Status status = modules().chat_module.status();
+                const ChatModulePersist::Status status = modules().chat_module_persist.status();
                 applyDeliveryState(status.delivery_state, status.detail, status.delivery_adopted);
             });
         }
@@ -357,7 +357,7 @@ void ChatBackend::onHealthAnswer(bool answered, bool unreachable)
 
 void ChatBackend::openRunLogs()
 {
-    m_moduleLogPath = modules().chat_module.get_log_path();
+    m_moduleLogPath = modules().chat_module_persist.get_log_path();
     if (m_moduleLogPath.isEmpty()) {
         report(QStringLiteral("Failed to open this run's logs: the chat module opened none"));
         return;
@@ -430,7 +430,7 @@ void ChatBackend::lookUpName(const QString& address)
         return;
     // A failed read must not stand for "no name": the name known so far stays.
     QPointer<ChatBackend> self(this);
-    modules().chat_module.get_display_nameAsyncResult(
+    modules().chat_module_persist.get_display_nameAsyncResult(
         address, [self, address](const logos::AsyncResult<QString>& answer) {
             if (!self)
                 return;
@@ -452,7 +452,7 @@ void ChatBackend::saveMyAccountName(QString name)
     // The name itself comes back as display_name_changed, which the name book
     // records like any other.
     QPointer<ChatBackend> self(this);
-    modules().chat_module.set_display_nameAsyncResult(
+    modules().chat_module_persist.set_display_nameAsyncResult(
         name, [self](const logos::AsyncResult<LogosResult>& answer) {
             if (!self)
                 return;
@@ -474,11 +474,11 @@ void ChatBackend::rehydrateConversations()
 {
     if (!m_moduleInitialised) return;
 
-    const QList<ChatModule::Conversation> convos = modules().chat_module.list_conversations();
+    const QList<ChatModulePersist::Conversation> convos = modules().chat_module_persist.list_conversations();
     // Unread counts live only here, so carry them across the rebuild.
     const auto unread = m_conversationModel->unreadCounts();
     m_conversationModel->clear();
-    for (const ChatModule::Conversation& convo : convos) {
+    for (const ChatModulePersist::Conversation& convo : convos) {
         const QString& convoId = convo.convo_id;
         if (convoId.isEmpty()) continue;
         const QString nickname = convo.nickname.value_or(QString());
@@ -508,7 +508,7 @@ void ChatBackend::refreshMyAddress()
     if (!m_moduleInitialised)
         return;
 
-    const QString address = modules().chat_module.get_address();
+    const QString address = modules().chat_module_persist.get_address();
     if (address.isEmpty()) {
         report(QStringLiteral("Failed to get your address"));
         return;
@@ -552,7 +552,7 @@ void ChatBackend::showConversationMessages(const QString& convoId)
     // A failed read comes back as an empty list, so ask for the error too: an
     // empty thread and an unreachable module must not look alike.
     logos::CallError err;
-    const QList<ChatModule::Message> msgs = modules().chat_module.get_messages(convoId, &err);
+    const QList<ChatModulePersist::Message> msgs = modules().chat_module_persist.get_messages(convoId, &err);
     // The read waits in a nested event loop, where a select, a reload or a
     // delete can run and leave this result stale.
     if (load != m_threadLoads || convoId != currentConversationId())
@@ -566,7 +566,7 @@ void ChatBackend::showConversationMessages(const QString& convoId)
     QVector<MessageItem> rows;
     rows.reserve(msgs.size());
     QSet<QString> senders;
-    for (const ChatModule::Message& msg : msgs) {
+    for (const ChatModulePersist::Message& msg : msgs) {
         rows.append({ msg.from_self ? QString() : msg.sender.value_or(QString()),
                       msg.content, msToDateTime(msg.timestamp_ms), msg.from_self,
                       msg.message_id.value_or(QString()), msg.delivered });
@@ -596,7 +596,7 @@ void ChatBackend::createConversation(QString peerAddress)
         return;
     }
 
-    const LogosResult res = modules().chat_module.create_conversation(peerAddress);
+    const LogosResult res = modules().chat_module_persist.create_conversation(peerAddress);
     if (!res.success) {
         const QString reason = res.getError<QString>();
         reportFailure(QStringLiteral("Failed to create DM"), reason);
@@ -612,7 +612,7 @@ void ChatBackend::createGroupConversation(QString name, QString description)
         return;
     }
 
-    const LogosResult res = modules().chat_module.create_group_conversation(name, description);
+    const LogosResult res = modules().chat_module_persist.create_group_conversation(name, description);
     if (!res.success) {
         const QString reason = res.getError<QString>();
         reportFailure(QStringLiteral("Failed to create group"), reason);
@@ -636,7 +636,7 @@ void ChatBackend::addGroupMembers(QString conversationId, QStringList peerAddres
         return;
     }
 
-    const LogosResult res = modules().chat_module.add_group_members(conversationId, peerAddresses);
+    const LogosResult res = modules().chat_module_persist.add_group_members(conversationId, peerAddresses);
     if (!res.success) {
         const QString reason = res.getError<QString>();
         reportFailure(QStringLiteral("Failed to add member"), reason);
@@ -656,7 +656,7 @@ void ChatBackend::sendMessage(QString conversationId, QString content)
     }
     if (conversationId.isEmpty() || content.isEmpty()) return;
 
-    const LogosResult res = modules().chat_module.send_message(conversationId, content);
+    const LogosResult res = modules().chat_module_persist.send_message(conversationId, content);
     if (!res.success) {
         const QString reason = res.getError<QString>();
         reportFailure(QStringLiteral("Failed to send message"), reason);
@@ -710,7 +710,7 @@ void ChatBackend::refreshMembers()
         refreshMyAddress();
 
     const quint64 load = ++m_memberLoads;
-    const QList<ChatModule::GroupMember> members = modules().chat_module.list_group_members(convoId);
+    const QList<ChatModulePersist::GroupMember> members = modules().chat_module_persist.list_group_members(convoId);
     // The read waits in a nested event loop, where a select or a later refresh
     // can run and leave this result stale.
     if (load != m_memberLoads || convoId != currentConversationId())
@@ -718,7 +718,7 @@ void ChatBackend::refreshMembers()
     QVector<MemberItem> rows;
     rows.reserve(members.size());
     int committed = 0;
-    for (const ChatModule::GroupMember& member : members) {
+    for (const ChatModulePersist::GroupMember& member : members) {
         const QString& address = member.address;
         // An empty address is the roster's "no confirmed account" signal; keep
         // it — the model renders it as "unknown_account". Only a real account
@@ -752,7 +752,7 @@ void ChatBackend::refreshDebugData()
         setDebugData({});
         return;
     }
-    const LogosResult res = modules().chat_module.get_debug_data(convoId);
+    const LogosResult res = modules().chat_module_persist.get_debug_data(convoId);
     if (!res.success) {
         reportFailure(QStringLiteral("Failed to read the debug data"), res.error.toString());
         return;

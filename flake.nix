@@ -14,10 +14,10 @@
     # Pinned to the v0.4.1 release tag: this view and the module it
     # renders are released in lockstep, so the module built here is the
     # release the package manager resolves.
-    chat_module.url = "github:logos-co/logos-chat-module/v0.4.1";
+    chat_module_persist.url = "github:vpavlin/logos-chat-module/41cbf59b3c50c4e7b867bb9dc2eccf1d6390e6b0";
     # Follow chat_module's delivery pin, so both build against the same
     # delivery module.
-    logos-delivery-module.follows = "chat_module/logos-delivery-module";
+    logos-delivery-module.follows = "chat_module_persist/logos-delivery-module";
     # The design system the scenes and the QML checks run on, since the
     # builder no longer carries one: the one the view is laid out for. On an
     # older one (Basecamp 0.4.0's) the view still loads, with its cards touching.
