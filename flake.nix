@@ -12,7 +12,7 @@
     # any two separately built modules.
     logos-module-builder.url = "github:logos-co/logos-module-builder";
     # Pinned to logos-chat-module#126 (group rejoin) until it is released.
-    chat_module.url = "github:logos-co/logos-chat-module/afe5b552e27692870096ab1f7c0b85e19275603b";
+    chat_module.url = "github:logos-co/logos-chat-module/f7248b1769b0164712e2b9ca4af15592f3874c5c";
     # Follow chat_module's delivery pin, so both build against the same
     # delivery module.
     logos-delivery-module.follows = "chat_module/logos-delivery-module";
