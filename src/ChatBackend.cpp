@@ -1071,11 +1071,10 @@ void ChatBackend::applyConversationDeleted(const QVariantList& args)
 void ChatBackend::applyConvoStatusChanged(const QVariantList& args)
 {
     const QString convoId = args.value(0).toString();
-    // A new repair makes an earlier rejoin or empty ask moot.
+    // Any change makes an earlier empty ask moot, and a new repair a rejoin.
+    m_noOneToAsk.remove(convoId);
     if (args.value(1).toString() == QLatin1String("needs_repair"))
         m_rejoined.remove(convoId);
-    else
-        m_noOneToAsk.remove(convoId);
     deferToEventLoop([this, convoId] {
         if (convoId == currentConversationId())
             refreshConvoStatus();

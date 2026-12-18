@@ -931,7 +931,9 @@ Item {
             pane.needsRepair = true;
             verify(composer.visible, "out of sync, the composer stays");
             verify(bar.visible, "and the bar is pinned over the messages");
-            compare(bar.y, findField(pane, "threadList").y + Theme.spacing.small, "at their top");
+            const list = findField(pane, "threadList");
+            compare(bar.y, list.y + Theme.spacing.small, "at their top");
+            verify(list.footerItem.height >= bar.y + bar.height, "and the oldest message scrolls clear of it");
             compare(findField(pane, "rejoinTitle").text, "You're out of sync with this group");
             rejoinRequestedSpy.target = pane;
             rejoinRequestedSpy.clear();

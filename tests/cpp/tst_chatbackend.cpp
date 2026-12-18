@@ -1016,7 +1016,8 @@ static void openGroupNeedingRepair(LogosModules& modules)
 }
 
 // A conversation needing repair shows how its rejoin stands: not asked, nobody to ask,
-// waiting, unanswered once the wait is over, and nobody to ask once more.
+// waiting, unanswered once the wait is over, nobody to ask once more, and not
+// asked again after a new status.
 void TestChatBackend::showsWhereARejoinStands()
 {
     LogosModules modules;
@@ -1045,6 +1046,11 @@ void TestChatBackend::showsWhereARejoinStands()
     modules.chat_module.rejoinOutcome = QStringLiteral("no_one_to_ask");
     backend.rejoinGroup(QStringLiteral("group"));
     QCOMPARE(backend.currentRejoin(), ChatBackendSimpleSource::RejoinNoOneToAsk);
+
+    modules.chat_module.convoStatus = { QStringLiteral("needs_repair"), QStringLiteral("none"), 0 };
+    modules.chat_module.emitEvent(QStringLiteral("conversation_status_changed"),
+                                  { QStringLiteral("group"), QStringLiteral("needs_repair") });
+    QTRY_COMPARE_WITH_TIMEOUT(backend.currentRejoin(), ChatBackendSimpleSource::RejoinNone, 1000);
 }
 
 // A landed rejoin is noted until dismissed, or until repair is needed again.

@@ -183,8 +183,9 @@ Rectangle {
                 header: Item {
                     height: Theme.spacing.medium
                 }
+                // The oldest end, kept clear of the bar pinned over it.
                 footer: Item {
-                    height: Theme.spacing.medium
+                    height: Theme.spacing.medium + (rejoinBar.visible ? rejoinBar.height + rejoinBar.anchors.topMargin : 0)
                 }
 
                 delegate: MessageDelegate {
@@ -242,6 +243,7 @@ Rectangle {
             }
 
             RejoinBar {
+                id: rejoinBar
                 objectName: "rejoinBar"
                 anchors.top: parent.top
                 anchors.left: parent.left
