@@ -941,15 +941,8 @@ Item {
             compare(rejoinRequestedSpy.count, 1, "the button asks to rejoin");
             compare(button.labelItem.color, Theme.palette.backgroundBlack, "dark text on the accent");
 
-            pane.rejoin = "waiting";
-            verify(!button.enabled, "nothing more to ask while a member may answer");
-            compare(button.text, "Waiting…");
-            pane.rejoin = "unanswered";
-            verify(button.enabled, "an unanswered ask can go to another member");
-            compare(findField(pane, "rejoinTitle").text, "No one answered");
-
             pane.needsRepair = false;
-            pane.rejoin = "backIn";
+            pane.rejoined = true;
             verify(bar.visible, "back in, a note stays over the messages");
             compare(findField(pane, "rejoinDot").color, Theme.palette.success, "marked as good news");
             verify(!button.visible, "and nothing to rejoin");
@@ -958,7 +951,7 @@ Item {
             findField(pane, "rejoinDismissButton").clicked();
             compare(rejoinDismissedSpy.count, 1, "the note can be dismissed");
 
-            pane.rejoin = "";
+            pane.rejoined = false;
             verify(!bar.visible, "a group in step again shows no bar");
 
             pane.currentIsGroup = false;

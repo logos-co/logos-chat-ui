@@ -64,7 +64,7 @@ private slots:
     void loadsNothingForAConversationDeletedWhileLoading();
     void listsTheMembersOfTheConversationSelectedDuringTheirRead();
     void keepsTheMembersThatChangedDuringARead();
-    void showsWhereARejoinStands();
+    void asksToRepairAConversation();
     void notesARejoinUntilDismissedOrNeededAgain();
     void readsADirectConversationsStatus();
 
@@ -1012,13 +1012,12 @@ static void openGroupNeedingRepair(LogosModules& modules)
     group.kind = QStringLiteral("group");
     group.protocol = QStringLiteral("GroupV3");
     modules.chat_module.conversations = { group };
-    modules.chat_module.convoStatus = { QStringLiteral("needs_repair"), QStringLiteral("none"), 0 };
+    modules.chat_module.convoStatus = QStringLiteral("needs_repair");
 }
 
-// A conversation needing repair shows how its rejoin stands: not asked, still
-// not asked when no member could be asked, waiting, and unanswered once the
-// wait is over, also when asking again finds no member.
-void TestChatBackend::showsWhereARejoinStands()
+// The rejoin button asks the chat module to repair the conversation, which
+// stays out of sync until the module reports otherwise.
+void TestChatBackend::asksToRepairAConversation()
 {
     LogosModules modules;
     place(modules);
@@ -1028,24 +1027,11 @@ void TestChatBackend::showsWhereARejoinStands()
     load(backend, modules);
     backend.selectConversation(QStringLiteral("group"));
     QCOMPARE(backend.currentStatus(), ChatBackendSimpleSource::StatusNeedsRepair);
-    QCOMPARE(backend.currentRejoin(), ChatBackendSimpleSource::RejoinNone);
 
-    modules.chat_module.rejoinOutcome = QStringLiteral("no_one_to_ask");
-    backend.rejoinGroup(QStringLiteral("group"));
-    QCOMPARE(backend.currentRejoin(), ChatBackendSimpleSource::RejoinNone);
-
-    modules.chat_module.rejoinOutcome = QStringLiteral("requested");
-    modules.chat_module.convoStatus = { QStringLiteral("needs_repair"), QStringLiteral("waiting"), 50 };
-    backend.rejoinGroup(QStringLiteral("group"));
-    QCOMPARE(backend.currentRejoin(), ChatBackendSimpleSource::RejoinWaiting);
-    QCOMPARE(modules.chat_module.rejoinsAsked, QStringList({ QStringLiteral("group"), QStringLiteral("group") }));
-
-    modules.chat_module.convoStatus = { QStringLiteral("needs_repair"), QStringLiteral("unanswered"), 0 };
-    QTRY_COMPARE_WITH_TIMEOUT(backend.currentRejoin(), ChatBackendSimpleSource::RejoinUnanswered, 1000);
-
-    modules.chat_module.rejoinOutcome = QStringLiteral("no_one_to_ask");
-    backend.rejoinGroup(QStringLiteral("group"));
-    QCOMPARE(backend.currentRejoin(), ChatBackendSimpleSource::RejoinUnanswered);
+    backend.repairConversation(QStringLiteral("group"));
+    QCOMPARE(modules.chat_module.repairsAsked, QStringList({ QStringLiteral("group") }));
+    QCOMPARE(backend.currentStatus(), ChatBackendSimpleSource::StatusNeedsRepair);
+    QVERIFY(!backend.currentRejoined());
 }
 
 // A landed rejoin is noted until dismissed, or until repair is needed again.
@@ -1059,21 +1045,21 @@ void TestChatBackend::notesARejoinUntilDismissedOrNeededAgain()
     load(backend, modules);
     backend.selectConversation(QStringLiteral("group"));
 
-    modules.chat_module.convoStatus = { QStringLiteral("healthy"), QStringLiteral("none"), 0 };
+    modules.chat_module.convoStatus = QStringLiteral("healthy");
     modules.chat_module.emitEvent(QStringLiteral("conversation_rejoined"), { QStringLiteral("group") });
-    QTRY_COMPARE_WITH_TIMEOUT(backend.currentRejoin(), ChatBackendSimpleSource::RejoinBackIn, 1000);
+    QTRY_COMPARE_WITH_TIMEOUT(backend.currentRejoined(), true, 1000);
     QCOMPARE(backend.currentStatus(), ChatBackendSimpleSource::StatusHealthy);
 
     backend.dismissRejoined(QStringLiteral("group"));
-    QCOMPARE(backend.currentRejoin(), ChatBackendSimpleSource::RejoinNone);
+    QVERIFY(!backend.currentRejoined());
 
     modules.chat_module.emitEvent(QStringLiteral("conversation_rejoined"), { QStringLiteral("group") });
-    QTRY_COMPARE_WITH_TIMEOUT(backend.currentRejoin(), ChatBackendSimpleSource::RejoinBackIn, 1000);
-    modules.chat_module.convoStatus = { QStringLiteral("needs_repair"), QStringLiteral("none"), 0 };
+    QTRY_COMPARE_WITH_TIMEOUT(backend.currentRejoined(), true, 1000);
+    modules.chat_module.convoStatus = QStringLiteral("needs_repair");
     modules.chat_module.emitEvent(QStringLiteral("conversation_status_changed"),
                                   { QStringLiteral("group"), QStringLiteral("needs_repair") });
     QTRY_COMPARE_WITH_TIMEOUT(backend.currentStatus(), ChatBackendSimpleSource::StatusNeedsRepair, 1000);
-    QCOMPARE(backend.currentRejoin(), ChatBackendSimpleSource::RejoinNone);
+    QVERIFY(!backend.currentRejoined());
 }
 
 // A direct conversation reports its status like a group.
@@ -1086,7 +1072,7 @@ void TestChatBackend::readsADirectConversationsStatus()
     direct.convo_id = QStringLiteral("direct");
     direct.kind = QStringLiteral("direct");
     modules.chat_module.conversations = { direct };
-    modules.chat_module.convoStatus = { QStringLiteral("paused"), QStringLiteral("none"), 0 };
+    modules.chat_module.convoStatus = QStringLiteral("paused");
 
     ChatBackend backend;
     load(backend, modules);

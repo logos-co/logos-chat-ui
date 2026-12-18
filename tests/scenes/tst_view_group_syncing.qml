@@ -29,7 +29,6 @@ Item {
             b.memberCount = 3;
             b.currentProtocol = "GroupV3";
             b.currentStatus = ChatBackend.StatusPaused;
-            b.currentRejoin = ChatBackend.RejoinNone;
             b.selectConversation("c2");
         }
     }

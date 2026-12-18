@@ -47,11 +47,11 @@ Rectangle {
     // only GroupV3 does.
     property bool tracksDelivery: false
     // A conversation this installation is syncing with, is out of sync with,
-    // or that has ended, and where bringing it back in stands (see RejoinBar).
+    // or that has ended, and one it was brought back into (see RejoinBar).
     property bool syncing: false
     property bool needsRepair: false
     property bool closed: false
-    property string rejoin: ""
+    property bool rejoined: false
 
     // Whether the thread is a page over the conversations, which ‹ goes back
     // to.
@@ -253,7 +253,7 @@ Rectangle {
                 anchors.rightMargin: Theme.spacing.xlarge
                 needsRepair: root.needsRepair
                 isGroup: root.currentIsGroup
-                rejoin: root.rejoin
+                rejoined: root.rejoined
                 onRejoinRequested: root.rejoinRequested()
                 onDismissed: root.rejoinDismissed()
             }

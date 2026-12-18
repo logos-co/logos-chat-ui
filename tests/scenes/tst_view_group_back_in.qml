@@ -29,7 +29,7 @@ Item {
             b.memberCount = 3;
             b.currentProtocol = "GroupV3";
             b.currentStatus = ChatBackend.StatusHealthy;
-            b.currentRejoin = ChatBackend.RejoinBackIn;
+            b.currentRejoined = true;
             b.selectConversation("c2");
         }
     }

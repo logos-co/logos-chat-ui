@@ -19,12 +19,6 @@ QtObject {
         StatusNeedsRepair,
         StatusClosed
     }
-    enum Rejoin {
-        RejoinNone,
-        RejoinWaiting,
-        RejoinUnanswered,
-        RejoinBackIn
-    }
 
     property int chatStatus: ChatBackend.Stopped
     property bool deliveryAdopted: false
@@ -54,7 +48,7 @@ QtObject {
     property var debugData: ({})
     property bool debugDataShown: false
     property int currentStatus: ChatBackend.StatusUnknown
-    property int currentRejoin: ChatBackend.RejoinNone
+    property bool currentRejoined: false
 
     signal sendFailed(string conversationId, string content)
     signal error(string message)
@@ -80,7 +74,7 @@ QtObject {
     }
     function refreshDebugData() {
     }
-    function rejoinGroup(conversationId: string) {
+    function repairConversation(conversationId: string) {
     }
     function dismissRejoined(conversationId: string) {
     }

@@ -41,7 +41,7 @@ Rectangle {
     readonly property bool selectedClosed: !root.optimisticSelection && store.currentClosed
     // The loaded group takes no membership change now.
     readonly property bool membershipPaused: root.selectedPaused || root.selectedNeedsRepair || root.selectedClosed
-    readonly property string selectedRejoin: root.optimisticSelection ? "" : store.currentRejoin
+    readonly property bool selectedRejoined: !root.optimisticSelection && store.currentRejoined
     // Whether the models hold the selected conversation's data.
     readonly property bool selectionLoaded: store.loadedConversationId === root.selectedConversationId
     // A group's roster, which a conversation from a previous session does not
@@ -261,8 +261,8 @@ Rectangle {
                     syncing: root.selectedPaused
                     needsRepair: root.selectedNeedsRepair
                     closed: root.selectedClosed
-                    rejoin: root.selectedRejoin
-                    onRejoinRequested: store.rejoinGroup(root.selectedConversationId)
+                    rejoined: root.selectedRejoined
+                    onRejoinRequested: store.repairConversation(root.selectedConversationId)
                     onRejoinDismissed: store.dismissRejoined(root.selectedConversationId)
                     canGoBack: conversations.showingDetail
                     onBackRequested: conversations.detailOpen = false

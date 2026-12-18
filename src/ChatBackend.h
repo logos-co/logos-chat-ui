@@ -53,7 +53,7 @@ public slots:
     // A synchronous module read, so never call it from inside a module event
     // callback without deferToEventLoop.
     void refreshDebugData() override;
-    void rejoinGroup(QString conversationId) override;
+    void repairConversation(QString conversationId) override;
     void dismissRejoined(QString conversationId) override;
 
 private:
@@ -94,8 +94,8 @@ private:
     // as backend properties for the QML view to bind — see the .cpp for why the
     // view can't read them off the model directly.
     void syncCurrentConversationMeta();
-    // Reads the current conversation's status and rejoin request into
-    // currentStatus and currentRejoin. A synchronous module read, so never call it from
+    // Reads the current conversation's status into currentStatus and
+    // currentRejoined. A synchronous module read, so never call it from
     // inside a module event callback without deferToEventLoop.
     void refreshConvoStatus();
     // Loads a conversation's messages into messageModel and marks it loaded.
@@ -145,9 +145,6 @@ private:
     // Conversations rejoined since their note was dismissed or they needed
     // repair again.
     QSet<QString> m_rejoined;
-    // Reads the status again when a waiting rejoin request may have gone
-    // unanswered.
-    QTimer* m_rejoinWait = nullptr;
     // Set once the initial snapshot has loaded; gates the reconnect resync in
     // applyDeliveryState so it doesn't fire during initial setup.
     bool m_initialSnapshotDone = false;

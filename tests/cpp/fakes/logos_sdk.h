@@ -74,11 +74,6 @@ public:
         QString address{};
         bool pending{};
     };
-    struct ConversationStatus {
-        QString status{};
-        QString rejoin{};
-        qlonglong rejoin_wait_ms{};
-    };
     struct ChatConfig {
         std::optional<QString> delivery_preset{};
         std::optional<QString> log_level{};
@@ -128,10 +123,9 @@ public:
     QVariantMap debugData;
     int debugDataReads = 0;
     // What get_conversation_status answers, for every conversation.
-    ConversationStatus convoStatus{ QStringLiteral("unknown"), QStringLiteral("none"), 0 };
-    // The outcome rejoin_group answers, and the conversations it was asked for.
-    QString rejoinOutcome = QStringLiteral("requested");
-    QStringList rejoinsAsked;
+    QString convoStatus = QStringLiteral("unknown");
+    // The conversations repair_conversation was asked for.
+    QStringList repairsAsked;
 
     void goOnline()
     {
@@ -250,11 +244,11 @@ public:
         return {true, debugData, {}};
     }
 
-    ConversationStatus get_conversation_status(const QString&, logos::CallError* = nullptr) { return convoStatus; }
-    LogosResult rejoin_group(const QString& conversationId, logos::CallError* = nullptr)
+    QString get_conversation_status(const QString&, logos::CallError* = nullptr) { return convoStatus; }
+    LogosResult repair_conversation(const QString& conversationId, logos::CallError* = nullptr)
     {
-        rejoinsAsked.append(conversationId);
-        return {true, QVariantMap{{QStringLiteral("outcome"), rejoinOutcome}}, {}};
+        repairsAsked.append(conversationId);
+        return {true, {}, {}};
     }
 
 private:

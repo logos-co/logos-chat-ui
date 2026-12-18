@@ -24,18 +24,6 @@ class ChatBackend
         StatusClosed = 4
     }
 
-    // Where bringing this installation back into the current conversation
-    // stands.
-    ENUM Rejoin {
-        RejoinNone = 0,
-        // A member was asked and may still answer.
-        RejoinWaiting = 1,
-        // The member asked did not answer in time; asking again asks another.
-        RejoinUnanswered = 2,
-        // A re-add landed, until dismissRejoined or the next repair needed.
-        RejoinBackIn = 3
-    }
-
     PROP(ChatStatus chatStatus READONLY)
     // True when delivery was already running a node the chat module's current
     // process did not start, so it keeps the settings it was started with.
@@ -119,7 +107,9 @@ class ChatBackend
     // change.
     PROP(bool debugDataShown READWRITE)
     PROP(ConvoStatus currentStatus READONLY)
-    PROP(Rejoin currentRejoin READONLY)
+    // This installation was brought back into the current conversation, until
+    // dismissRejoined or the next repair needed.
+    PROP(bool currentRejoined READONLY)
 
     SLOT(void createConversation(QString peerAddress))
     SLOT(void createGroupConversation(QString name, QString description))
@@ -136,10 +126,8 @@ class ChatBackend
     SLOT(void refreshSessionLogs())
     // Reads the current conversation's debug data into debugData.
     SLOT(void refreshDebugData())
-    // Asks a conversation that needs repair to bring this installation back
-    // in: a member at first, nobody while that one may still answer, another
-    // one after.
-    SLOT(void rejoinGroup(QString conversationId))
+    // Asks the chat module to repair a conversation, as one that needs repair.
+    SLOT(void repairConversation(QString conversationId))
     // Clears the back-in note of a conversation this installation rejoined.
     SLOT(void dismissRejoined(QString conversationId))
 

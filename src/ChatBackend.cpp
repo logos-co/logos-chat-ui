@@ -184,19 +184,6 @@ ChatBackendSimpleSource::ConvoStatus convoStatusFor(const QString& status)
     return ChatBackendSimpleSource::StatusUnknown;
 }
 
-// A conversation that needs repair shows how its request stands; one that no
-// longer does shows only that it was rejoined.
-ChatBackendSimpleSource::Rejoin rejoinFor(ChatBackendSimpleSource::ConvoStatus status,
-                                          const QString& request, bool rejoined)
-{
-    if (status != ChatBackendSimpleSource::StatusNeedsRepair)
-        return rejoined ? ChatBackendSimpleSource::RejoinBackIn : ChatBackendSimpleSource::RejoinNone;
-    if (request == QLatin1String("waiting"))
-        return ChatBackendSimpleSource::RejoinWaiting;
-    return request == QLatin1String("unanswered") ? ChatBackendSimpleSource::RejoinUnanswered
-                                                  : ChatBackendSimpleSource::RejoinNone;
-}
-
 } // namespace
 
 // QtCore Settings (QSettings) persists only when the application has an
@@ -239,12 +226,8 @@ ChatBackend::ChatBackend(QObject* parent)
     setDebugData({});
     setDebugDataShown(false);
     setCurrentStatus(ChatBackendSimpleSource::StatusUnknown);
-    setCurrentRejoin(ChatBackendSimpleSource::RejoinNone);
+    setCurrentRejoined(false);
     syncCurrentConversationMeta();
-    m_rejoinWait = new QTimer(this);
-    m_rejoinWait->setSingleShot(true);
-    m_rejoinWait->setTimerType(Qt::PreciseTimer);
-    connect(m_rejoinWait, &QTimer::timeout, this, &ChatBackend::refreshConvoStatus);
     connect(this, &ChatBackendSimpleSource::debugDataShownChanged, this, [this](bool shown) {
         if (shown)
             refreshDebugData();
@@ -619,26 +602,22 @@ void ChatBackend::showConversationMessages(const QString& convoId)
 
 void ChatBackend::refreshConvoStatus()
 {
-    m_rejoinWait->stop();
     const QString convoId = currentConversationId();
     if (convoId.isEmpty() || currentHistoryOnly() || !m_moduleInitialised) {
         setCurrentStatus(ChatBackendSimpleSource::StatusUnknown);
-        setCurrentRejoin(ChatBackendSimpleSource::RejoinNone);
+        setCurrentRejoined(false);
         return;
     }
 
     const quint64 load = ++m_statusLoads;
     logos::CallError err;
-    const ChatModule::ConversationStatus read = modules().chat_module.get_conversation_status(convoId, &err);
+    const QString read = modules().chat_module.get_conversation_status(convoId, &err);
     // A select or refresh during the nested read leaves this stale.
     if (load != m_statusLoads || convoId != currentConversationId())
         return;
-    const ConvoStatus status = err.ok() ? convoStatusFor(read.status) : ChatBackendSimpleSource::StatusUnknown;
-    const QString request = err.ok() ? read.rejoin : QString();
+    const ConvoStatus status = err.ok() ? convoStatusFor(read) : ChatBackendSimpleSource::StatusUnknown;
     setCurrentStatus(status);
-    setCurrentRejoin(rejoinFor(status, request, m_rejoined.contains(convoId)));
-    if (status == ChatBackendSimpleSource::StatusNeedsRepair && request == QLatin1String("waiting"))
-        m_rejoinWait->start(static_cast<int>(read.rejoin_wait_ms));
+    setCurrentRejoined(status != ChatBackendSimpleSource::StatusNeedsRepair && m_rejoined.contains(convoId));
 }
 
 void ChatBackend::deferToEventLoop(std::function<void()> work)
@@ -740,7 +719,7 @@ void ChatBackend::selectConversation(QString conversationId)
     setCurrentConversationId(conversationId);
     syncCurrentConversationMeta();
     setCurrentStatus(ChatBackendSimpleSource::StatusUnknown);
-    setCurrentRejoin(ChatBackendSimpleSource::RejoinNone);
+    setCurrentRejoined(false);
     m_conversationModel->clearUnread(conversationId);
     showConversationMessages(conversationId);
     // Reset the roster on every switch: a conversation whose roster we can't
@@ -802,24 +781,20 @@ void ChatBackend::refreshMembers()
     setPendingMemberCount(static_cast<int>(members.size()) - committed);
 }
 
-void ChatBackend::rejoinGroup(QString conversationId)
+void ChatBackend::repairConversation(QString conversationId)
 {
     if (!deliveryRunning() || !isContextReady()) {
-        report(QStringLiteral("Failed to rejoin: chat is not online"));
+        report(QStringLiteral("Failed to repair the conversation: chat is not online"));
         return;
     }
     if (conversationId.isEmpty()) {
-        report(QStringLiteral("Failed to rejoin: no conversation selected"));
+        report(QStringLiteral("Failed to repair the conversation: no conversation selected"));
         return;
     }
 
-    const LogosResult res = modules().chat_module.rejoin_group(conversationId);
-    if (!res.success) {
-        reportFailure(QStringLiteral("Failed to rejoin"), res.getError<QString>());
-        if (conversationId == currentConversationId())
-            refreshConvoStatus();
-        return;
-    }
+    const LogosResult res = modules().chat_module.repair_conversation(conversationId);
+    if (!res.success)
+        reportFailure(QStringLiteral("Failed to repair the conversation"), res.getError<QString>());
     if (conversationId == currentConversationId())
         refreshConvoStatus();
 }
