@@ -1,0 +1,47 @@
+{
+  "base": true,
+  "scenes": [
+    "view-adopted",
+    "view-devtools-errors",
+    "view-devtools-state",
+    "view-direct",
+    "view-direct-details",
+    "view-group-back-in",
+    "view-group-forked",
+    "view-group-pending",
+    "view-group-rejoin-waiting",
+    "view-history-direct",
+    "view-history-group",
+    "view-initialising",
+    "view-loading",
+    "view-naming",
+    "view-offline",
+    "view-online-empty",
+    "view-phone-details",
+    "view-phone-list",
+    "view-phone-thread",
+    "view-unknown-network-dialog"
+  ],
+  "changed": [
+    "view-devtools-errors",
+    "view-devtools-state",
+    "view-direct",
+    "view-direct-details",
+    "view-group-pending",
+    "view-history-direct",
+    "view-history-group",
+    "view-initialising",
+    "view-loading",
+    "view-naming",
+    "view-offline",
+    "view-phone-details",
+    "view-phone-thread",
+    "view-unknown-network-dialog"
+  ],
+  "added": [
+    "view-group-back-in",
+    "view-group-forked",
+    "view-group-rejoin-waiting"
+  ],
+  "removed": []
+}
