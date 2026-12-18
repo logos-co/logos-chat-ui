@@ -11,8 +11,8 @@
     # which chat_module's release builder predates. The two talk over IPC like
     # any two separately built modules.
     logos-module-builder.url = "github:logos-co/logos-module-builder";
-    # Pinned to logos-chat-module#126 (group rejoin) until it is released.
-    chat_module.url = "github:logos-co/logos-chat-module/cbddd9c7cf50f8b571435a1c74f6b68869a62b53";
+    # Pinned to master for the conversation status and repair API until it is released.
+    chat_module.url = "github:logos-co/logos-chat-module/0e93ae02ff2708ca0165f7a230bb68ddbe5a4935";
     # Follow chat_module's delivery pin, so both build against the same
     # delivery module.
     logos-delivery-module.follows = "chat_module/logos-delivery-module";
