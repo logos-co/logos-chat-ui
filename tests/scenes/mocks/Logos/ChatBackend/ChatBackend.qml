@@ -23,7 +23,6 @@ QtObject {
         RejoinNone,
         RejoinWaiting,
         RejoinUnanswered,
-        RejoinNoOneToAsk,
         RejoinBackIn
     }
 

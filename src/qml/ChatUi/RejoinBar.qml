@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 
 import Logos.Theme
@@ -16,7 +17,7 @@ Rectangle {
     // A group, not a direct conversation; names which one in the copy.
     property bool isGroup: true
     // Where bringing it back in stands: "" (not asked), "waiting",
-    // "unanswered", "noOneToAsk" or "backIn".
+    // "unanswered" or "backIn".
     property string rejoin: ""
 
     signal rejoinRequested
@@ -32,6 +33,16 @@ Rectangle {
     color: root.waiting ? Theme.palette.backgroundSecondary : Qt.tint(Theme.palette.background, Theme.colors.getColor(root.accent, 0.10))
     border.width: 1
     border.color: root.waiting ? Theme.palette.borderHairline : Theme.colors.getColor(root.accent, 0.35)
+
+    RectangularShadow {
+        objectName: "rejoinShadow"
+        anchors.fill: parent
+        z: -1
+        offset: Qt.vector2d(0, 4)
+        blur: 16
+        radius: root.radius
+        color: Qt.rgba(0, 0, 0, 0.45)
+    }
 
     RowLayout {
         id: row
@@ -74,8 +85,6 @@ Rectangle {
                         return qsTr("Asked a member to bring you back in");
                     case "unanswered":
                         return qsTr("No one answered");
-                    case "noOneToAsk":
-                        return qsTr("No one can bring you back in yet");
                     default:
                         //: Title of the bar over the messages of a conversation this installation is out of sync with
                         return root.isGroup ? qsTr("You're out of sync with this group") : qsTr("You're out of sync with this chat");
@@ -97,8 +106,6 @@ Rectangle {
                         return qsTr("This can take up to 6 minutes.");
                     case "unanswered":
                         return qsTr("Rejoin again to ask another member.");
-                    case "noOneToAsk":
-                        return qsTr("Try again in a moment.");
                     default:
                         return qsTr("You and some members can't see each other's messages.");
                     }

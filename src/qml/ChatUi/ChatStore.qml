@@ -54,8 +54,6 @@ QtObject {
             return "waiting";
         case ChatBackend.RejoinUnanswered:
             return "unanswered";
-        case ChatBackend.RejoinNoOneToAsk:
-            return "noOneToAsk";
         case ChatBackend.RejoinBackIn:
             return "backIn";
         default:

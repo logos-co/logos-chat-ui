@@ -947,8 +947,6 @@ Item {
             pane.rejoin = "unanswered";
             verify(button.enabled, "an unanswered ask can go to another member");
             compare(findField(pane, "rejoinTitle").text, "No one answered");
-            pane.rejoin = "noOneToAsk";
-            compare(findField(pane, "rejoinTitle").text, "No one can bring you back in yet");
 
             pane.needsRepair = false;
             pane.rejoin = "backIn";

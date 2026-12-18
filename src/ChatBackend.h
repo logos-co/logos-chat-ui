@@ -142,8 +142,6 @@ private:
     quint64 m_threadLoads = 0;
     quint64 m_memberLoads = 0;
     quint64 m_statusLoads = 0;
-    // Conversations needing repair whose last rejoin found no member to ask.
-    QSet<QString> m_noOneToAsk;
     // Conversations rejoined since their note was dismissed or they needed
     // repair again.
     QSet<QString> m_rejoined;

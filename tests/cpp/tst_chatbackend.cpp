@@ -1015,9 +1015,9 @@ static void openGroupNeedingRepair(LogosModules& modules)
     modules.chat_module.convoStatus = { QStringLiteral("needs_repair"), QStringLiteral("none"), 0 };
 }
 
-// A conversation needing repair shows how its rejoin stands: not asked, nobody to ask,
-// waiting, unanswered once the wait is over, nobody to ask once more, and not
-// asked again after a new status.
+// A conversation needing repair shows how its rejoin stands: not asked, still
+// not asked when no member could be asked, waiting, and unanswered once the
+// wait is over, also when asking again finds no member.
 void TestChatBackend::showsWhereARejoinStands()
 {
     LogosModules modules;
@@ -1032,7 +1032,7 @@ void TestChatBackend::showsWhereARejoinStands()
 
     modules.chat_module.rejoinOutcome = QStringLiteral("no_one_to_ask");
     backend.rejoinGroup(QStringLiteral("group"));
-    QCOMPARE(backend.currentRejoin(), ChatBackendSimpleSource::RejoinNoOneToAsk);
+    QCOMPARE(backend.currentRejoin(), ChatBackendSimpleSource::RejoinNone);
 
     modules.chat_module.rejoinOutcome = QStringLiteral("requested");
     modules.chat_module.convoStatus = { QStringLiteral("needs_repair"), QStringLiteral("waiting"), 50 };
@@ -1045,12 +1045,7 @@ void TestChatBackend::showsWhereARejoinStands()
 
     modules.chat_module.rejoinOutcome = QStringLiteral("no_one_to_ask");
     backend.rejoinGroup(QStringLiteral("group"));
-    QCOMPARE(backend.currentRejoin(), ChatBackendSimpleSource::RejoinNoOneToAsk);
-
-    modules.chat_module.convoStatus = { QStringLiteral("needs_repair"), QStringLiteral("none"), 0 };
-    modules.chat_module.emitEvent(QStringLiteral("conversation_status_changed"),
-                                  { QStringLiteral("group"), QStringLiteral("needs_repair") });
-    QTRY_COMPARE_WITH_TIMEOUT(backend.currentRejoin(), ChatBackendSimpleSource::RejoinNone, 1000);
+    QCOMPARE(backend.currentRejoin(), ChatBackendSimpleSource::RejoinUnanswered);
 }
 
 // A landed rejoin is noted until dismissed, or until repair is needed again.

@@ -187,14 +187,12 @@ ChatBackendSimpleSource::ConvoStatus convoStatusFor(const QString& status)
 // A conversation that needs repair shows how its request stands; one that no
 // longer does shows only that it was rejoined.
 ChatBackendSimpleSource::Rejoin rejoinFor(ChatBackendSimpleSource::ConvoStatus status,
-                                          const QString& request, bool noOneToAsk, bool rejoined)
+                                          const QString& request, bool rejoined)
 {
     if (status != ChatBackendSimpleSource::StatusNeedsRepair)
         return rejoined ? ChatBackendSimpleSource::RejoinBackIn : ChatBackendSimpleSource::RejoinNone;
     if (request == QLatin1String("waiting"))
         return ChatBackendSimpleSource::RejoinWaiting;
-    if (noOneToAsk)
-        return ChatBackendSimpleSource::RejoinNoOneToAsk;
     return request == QLatin1String("unanswered") ? ChatBackendSimpleSource::RejoinUnanswered
                                                   : ChatBackendSimpleSource::RejoinNone;
 }
@@ -638,7 +636,7 @@ void ChatBackend::refreshConvoStatus()
     const ConvoStatus status = err.ok() ? convoStatusFor(read.status) : ChatBackendSimpleSource::StatusUnknown;
     const QString request = err.ok() ? read.rejoin : QString();
     setCurrentStatus(status);
-    setCurrentRejoin(rejoinFor(status, request, m_noOneToAsk.contains(convoId), m_rejoined.contains(convoId)));
+    setCurrentRejoin(rejoinFor(status, request, m_rejoined.contains(convoId)));
     if (status == ChatBackendSimpleSource::StatusNeedsRepair && request == QLatin1String("waiting"))
         m_rejoinWait->start(static_cast<int>(read.rejoin_wait_ms));
 }
@@ -822,10 +820,6 @@ void ChatBackend::rejoinGroup(QString conversationId)
             refreshConvoStatus();
         return;
     }
-    if (res.value.toMap().value(QStringLiteral("outcome")).toString() == QLatin1String("no_one_to_ask"))
-        m_noOneToAsk.insert(conversationId);
-    else
-        m_noOneToAsk.remove(conversationId);
     if (conversationId == currentConversationId())
         refreshConvoStatus();
 }
@@ -1071,8 +1065,7 @@ void ChatBackend::applyConversationDeleted(const QVariantList& args)
 void ChatBackend::applyConvoStatusChanged(const QVariantList& args)
 {
     const QString convoId = args.value(0).toString();
-    // Any change makes an earlier empty ask moot, and a new repair a rejoin.
-    m_noOneToAsk.remove(convoId);
+    // A new repair makes an earlier rejoin moot.
     if (args.value(1).toString() == QLatin1String("needs_repair"))
         m_rejoined.remove(convoId);
     deferToEventLoop([this, convoId] {
@@ -1086,7 +1079,6 @@ void ChatBackend::applyConversationRejoined(const QVariantList& args)
 {
     const QString convoId = args.value(0).toString();
     m_rejoined.insert(convoId);
-    m_noOneToAsk.remove(convoId);
     // The re-add changed the roster too.
     deferToEventLoop([this, convoId] {
         if (convoId != currentConversationId())

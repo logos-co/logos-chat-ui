@@ -32,10 +32,8 @@ class ChatBackend
         RejoinWaiting = 1,
         // The member asked did not answer in time; asking again asks another.
         RejoinUnanswered = 2,
-        // The last ask found no member able to answer yet.
-        RejoinNoOneToAsk = 3,
         // A re-add landed, until dismissRejoined or the next repair needed.
-        RejoinBackIn = 4
+        RejoinBackIn = 3
     }
 
     PROP(ChatStatus chatStatus READONLY)
