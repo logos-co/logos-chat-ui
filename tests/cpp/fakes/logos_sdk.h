@@ -74,8 +74,8 @@ public:
         QString address{};
         bool pending{};
     };
-    struct GroupSync {
-        QString state{};
+    struct ConversationStatus {
+        QString status{};
         QString rejoin{};
         qlonglong rejoin_wait_ms{};
     };
@@ -127,8 +127,8 @@ public:
     // What get_debug_data answers, and how many times it was asked.
     QVariantMap debugData;
     int debugDataReads = 0;
-    // What get_group_sync answers, for every conversation.
-    GroupSync groupSync{ QStringLiteral("unknown"), QStringLiteral("none"), 0 };
+    // What get_conversation_status answers, for every conversation.
+    ConversationStatus convoStatus{ QStringLiteral("unknown"), QStringLiteral("none"), 0 };
     // The outcome rejoin_group answers, and the conversations it was asked for.
     QString rejoinOutcome = QStringLiteral("requested");
     QStringList rejoinsAsked;
@@ -250,7 +250,7 @@ public:
         return {true, debugData, {}};
     }
 
-    GroupSync get_group_sync(const QString&, logos::CallError* = nullptr) { return groupSync; }
+    ConversationStatus get_conversation_status(const QString&, logos::CallError* = nullptr) { return convoStatus; }
     LogosResult rejoin_group(const QString& conversationId, logos::CallError* = nullptr)
     {
         rejoinsAsked.append(conversationId);

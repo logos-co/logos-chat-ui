@@ -5,7 +5,7 @@ import ChatUiScenes
 
 import "../../src/qml"
 
-// The same group once a member brought this installation back in: a note above the composer.
+// The same group once a member brought this installation back in: a note pinned over the messages.
 Item {
     id: stage
     width: 1280
@@ -28,7 +28,7 @@ Item {
             b.currentAvatarRamp = 3;
             b.memberCount = 3;
             b.currentProtocol = "GroupV3";
-            b.currentSync = ChatBackend.SyncSynced;
+            b.currentStatus = ChatBackend.StatusHealthy;
             b.currentRejoin = ChatBackend.RejoinBackIn;
             b.selectConversation("c2");
         }

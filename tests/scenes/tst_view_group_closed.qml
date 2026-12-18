@@ -5,7 +5,7 @@ import ChatUiScenes
 
 import "../../src/qml"
 
-// A group this installation is out of sync with: a bar stands where the composer was, offering the rejoin.
+// A group that has ended: it reads back, and a notice stands in for the composer.
 Item {
     id: stage
     width: 1280
@@ -18,7 +18,7 @@ Item {
     }
 
     Shot {
-        name: "view-group-forked"
+        name: "view-group-closed"
         target: stage
         setup: () => {
             const b = stage.logos.backend;
@@ -28,7 +28,7 @@ Item {
             b.currentAvatarRamp = 3;
             b.memberCount = 3;
             b.currentProtocol = "GroupV3";
-            b.currentSync = ChatBackend.SyncForked;
+            b.currentStatus = ChatBackend.StatusClosed;
             b.currentRejoin = ChatBackend.RejoinNone;
             b.selectConversation("c2");
         }

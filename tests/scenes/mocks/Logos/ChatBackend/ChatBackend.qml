@@ -12,12 +12,12 @@ QtObject {
         Error,
         Offline
     }
-    enum SyncState {
-        SyncUnknown,
-        SyncSynced,
-        SyncLagging,
-        SyncSuspect,
-        SyncForked
+    enum ConvoStatus {
+        StatusUnknown,
+        StatusHealthy,
+        StatusPaused,
+        StatusNeedsRepair,
+        StatusClosed
     }
     enum Rejoin {
         RejoinNone,
@@ -54,7 +54,7 @@ QtObject {
     property var errors: []
     property var debugData: ({})
     property bool debugDataShown: false
-    property int currentSync: ChatBackend.SyncUnknown
+    property int currentStatus: ChatBackend.StatusUnknown
     property int currentRejoin: ChatBackend.RejoinNone
 
     signal sendFailed(string conversationId, string content)

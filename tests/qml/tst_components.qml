@@ -914,8 +914,8 @@ Item {
             verify(findField(pane, "threadList").visible, "its messages still show");
         }
 
-        // Out of sync with a group, a bar stands where the composer was and
-        // offers the rejoin; once back in, the bar sits above the composer.
+        // Out of sync with a conversation, a bar pinned over the messages
+        // offers the rejoin; once back in, a note stays there.
         function test_threadPaneRejoin() {
             const pane = createTemporaryObject(messageThreadPaneC, testRoot);
             verify(pane, "the thread pane must instantiate");
@@ -927,9 +927,11 @@ Item {
             verify(composer && bar && button, "the composer, the bar and its button must be reachable");
             verify(!bar.visible, "a group in step shows no bar");
 
-            pane.forked = true;
-            verify(!composer.visible, "out of sync, the composer goes");
-            verify(bar.visible, "and the bar takes its place");
+            pane.currentIsGroup = true;
+            pane.needsRepair = true;
+            verify(composer.visible, "out of sync, the composer stays");
+            verify(bar.visible, "and the bar is pinned over the messages");
+            compare(bar.y, findField(pane, "threadList").y + Theme.spacing.small, "at their top");
             compare(findField(pane, "rejoinTitle").text, "You're out of sync with this group");
             rejoinRequestedSpy.target = pane;
             rejoinRequestedSpy.clear();
@@ -946,10 +948,10 @@ Item {
             pane.rejoin = "noOneToAsk";
             compare(findField(pane, "rejoinTitle").text, "No one can bring you back in yet");
 
-            pane.forked = false;
+            pane.needsRepair = false;
             pane.rejoin = "backIn";
-            verify(composer.visible, "back in, the composer returns");
-            verify(bar.visible, "with the note above it");
+            verify(bar.visible, "back in, a note stays over the messages");
+            compare(findField(pane, "rejoinDot").color, Theme.palette.success, "marked as good news");
             verify(!button.visible, "and nothing to rejoin");
             rejoinDismissedSpy.target = pane;
             rejoinDismissedSpy.clear();
@@ -958,20 +960,40 @@ Item {
 
             pane.rejoin = "";
             verify(!bar.visible, "a group in step again shows no bar");
+
+            pane.currentIsGroup = false;
+            pane.needsRepair = true;
+            compare(findField(pane, "rejoinTitle").text, "You're out of sync with this chat");
+            compare(button.text, "Rejoin chat", "a direct chat is named as a chat");
         }
 
-        // Catching up is noted beside the name only once it has lasted a while.
-        function test_threadHeaderCatchingUp() {
+        // An ended conversation reads back, with a notice in place of the composer.
+        function test_threadPaneClosed() {
+            const pane = createTemporaryObject(messageThreadPaneC, testRoot);
+            verify(pane, "the thread pane must instantiate");
+            pane.width = 400;
+            pane.height = 300;
+            const composer = findField(pane, "composer");
+            const notice = findField(pane, "closedNotice");
+            verify(composer && notice, "the composer and the notice must be reachable");
+            verify(!notice.visible, "an open conversation has no notice");
+            pane.closed = true;
+            verify(!composer.visible, "an ended one has no composer");
+            verify(notice.visible, "and the notice says why");
+        }
+
+        // Syncing is noted beside the name only once it has lasted a while.
+        function test_threadHeaderSyncing() {
             const header = createTemporaryObject(threadHeaderC, testRoot);
             verify(header, "the header must instantiate");
-            const chip = findField(header, "catchingUpChip");
+            const chip = findField(header, "syncingChip");
             verify(chip, "the chip must be reachable");
             verify(!chip.visible, "a group in step has no chip");
-            header.catchingUp = true;
-            verify(!chip.visible, "a short catch-up shows nothing");
+            header.syncing = true;
+            verify(!chip.visible, "a short sync shows nothing");
             tryVerify(() => chip.visible, 5000, "a lasting one shows the chip");
-            header.catchingUp = false;
-            verify(!chip.visible, "caught up, the chip goes");
+            header.syncing = false;
+            verify(!chip.visible, "synced, the chip goes");
         }
 
         // A sent message comes into view from wherever the thread had been

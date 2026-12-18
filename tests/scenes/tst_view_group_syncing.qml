@@ -5,7 +5,7 @@ import ChatUiScenes
 
 import "../../src/qml"
 
-// A group a member is ahead in: the header notes the catch-up, and no one can be added meanwhile.
+// A group this installation is syncing with: the header notes it, and no one can be added meanwhile.
 Item {
     id: stage
     width: 1280
@@ -18,7 +18,7 @@ Item {
     }
 
     Shot {
-        name: "view-group-catching-up"
+        name: "view-group-syncing"
         target: stage
         setup: () => {
             const b = stage.logos.backend;
@@ -28,7 +28,7 @@ Item {
             b.currentAvatarRamp = 3;
             b.memberCount = 3;
             b.currentProtocol = "GroupV3";
-            b.currentSync = ChatBackend.SyncLagging;
+            b.currentStatus = ChatBackend.StatusPaused;
             b.currentRejoin = ChatBackend.RejoinNone;
             b.selectConversation("c2");
         }

@@ -5,14 +5,16 @@ import Logos.Theme
 import Logos.Controls
 import Logos.Icons
 
-// Where the composer stands while this installation is out of sync with a
-// group, and above it once it is back in: what happened, and the one action
-// that brings it back. Data in via properties, intent out via signals.
+// Pinned over the top of the messages while this installation is out of sync
+// with a conversation, and once it is back in: what happened, and the one
+// action that brings it back. Data in via properties, intent out via signals.
 Rectangle {
     id: root
 
-    // Out of sync with the group's other members.
-    property bool forked: false
+    // Out of sync with the conversation's other members.
+    property bool needsRepair: false
+    // A group, not a direct conversation; names which one in the copy.
+    property bool isGroup: true
     // Where bringing it back in stands: "" (not asked), "waiting",
     // "unanswered", "noOneToAsk" or "backIn".
     property string rejoin: ""
@@ -20,15 +22,16 @@ Rectangle {
     signal rejoinRequested
     signal dismissed
 
-    readonly property bool waiting: root.forked && root.rejoin === "waiting"
-    readonly property bool backIn: !root.forked && root.rejoin === "backIn"
+    readonly property bool waiting: root.needsRepair && root.rejoin === "waiting"
+    readonly property bool backIn: !root.needsRepair && root.rejoin === "backIn"
+    readonly property color accent: root.backIn ? Theme.palette.success : Theme.palette.warning
 
-    visible: root.forked || root.backIn
+    visible: root.needsRepair || root.backIn
     implicitHeight: row.implicitHeight + 2 * Theme.spacing.small
     radius: Theme.spacing.radiusLarge
-    color: root.waiting ? Theme.palette.backgroundSecondary : Theme.colors.getColor(Theme.palette.warning, 0.08)
+    color: root.waiting ? Theme.palette.backgroundSecondary : Qt.tint(Theme.palette.background, Theme.colors.getColor(root.accent, 0.10))
     border.width: 1
-    border.color: root.waiting ? Theme.palette.borderHairline : Theme.palette.warningBorder
+    border.color: root.waiting ? Theme.palette.borderHairline : Theme.colors.getColor(root.accent, 0.35)
 
     RowLayout {
         id: row
@@ -38,11 +41,12 @@ Rectangle {
         spacing: Theme.spacing.small
 
         Rectangle {
-            visible: root.forked && !root.waiting
+            objectName: "rejoinDot"
+            visible: !root.waiting
             implicitWidth: 8
             implicitHeight: 8
             radius: 4
-            color: Theme.palette.warning
+            color: root.accent
         }
 
         LogosSpinner {
@@ -62,8 +66,8 @@ Rectangle {
                 Layout.fillWidth: true
                 text: {
                     if (root.backIn)
-                        //: Title of the bar in a group this installation was brought back into
-                        return qsTr("You're back in this group");
+                        //: Title of the bar in a conversation this installation was brought back into
+                        return root.isGroup ? qsTr("You're back in this group") : qsTr("You're back in this chat");
                     switch (root.rejoin) {
                     case "waiting":
                         //: Title of the bar while a member is asked to bring this installation back into a group
@@ -73,8 +77,8 @@ Rectangle {
                     case "noOneToAsk":
                         return qsTr("No one can bring you back in yet");
                     default:
-                        //: Title of the bar standing in for the composer in a group this installation is out of sync with
-                        return qsTr("You're out of sync with this group");
+                        //: Title of the bar over the messages of a conversation this installation is out of sync with
+                        return root.isGroup ? qsTr("You're out of sync with this group") : qsTr("You're out of sync with this chat");
                     }
                 }
                 color: Theme.palette.text
@@ -108,12 +112,12 @@ Rectangle {
         LogosButton {
             id: rejoinButton
             objectName: "rejoinButton"
-            visible: root.forked
+            visible: root.needsRepair
             compact: true
             enabled: !root.waiting
             variant: root.waiting ? LogosButton.Variant.Secondary : LogosButton.Variant.Primary
-            //: Button that asks a group's members to bring this installation back in; "Waiting…" while they are asked
-            text: root.waiting ? qsTr("Waiting…") : qsTr("Rejoin group")
+            //: Button that asks a conversation's members to bring this installation back in; "Waiting…" while they are asked
+            text: root.waiting ? qsTr("Waiting…") : root.isGroup ? qsTr("Rejoin group") : qsTr("Rejoin chat")
             radius: Theme.spacing.radiusLarge
             onClicked: root.rejoinRequested()
 
@@ -132,7 +136,7 @@ Rectangle {
             iconSource: LogosIcons.close
             iconColor: Theme.palette.textSecondary
             Accessible.role: Accessible.Button
-            //: Button that dismisses the note that this installation is back in a group
+            //: Button that dismisses the note that this installation is back in a conversation
             Accessible.name: qsTr("Dismiss")
             onClicked: root.dismissed()
         }

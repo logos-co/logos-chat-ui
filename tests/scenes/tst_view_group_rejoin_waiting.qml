@@ -28,7 +28,7 @@ Item {
             b.currentAvatarRamp = 3;
             b.memberCount = 3;
             b.currentProtocol = "GroupV3";
-            b.currentSync = ChatBackend.SyncForked;
+            b.currentStatus = ChatBackend.StatusNeedsRepair;
             b.currentRejoin = ChatBackend.RejoinWaiting;
             b.selectConversation("c2");
         }

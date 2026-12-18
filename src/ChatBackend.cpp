@@ -171,25 +171,25 @@ protected:
     }
 };
 
-ChatBackendSimpleSource::SyncState syncStateFor(const QString& state)
+ChatBackendSimpleSource::ConvoStatus convoStatusFor(const QString& status)
 {
-    if (state == QLatin1String("synced"))
-        return ChatBackendSimpleSource::SyncSynced;
-    if (state == QLatin1String("lagging"))
-        return ChatBackendSimpleSource::SyncLagging;
-    if (state == QLatin1String("suspect"))
-        return ChatBackendSimpleSource::SyncSuspect;
-    if (state == QLatin1String("forked"))
-        return ChatBackendSimpleSource::SyncForked;
-    return ChatBackendSimpleSource::SyncUnknown;
+    if (status == QLatin1String("healthy"))
+        return ChatBackendSimpleSource::StatusHealthy;
+    if (status == QLatin1String("paused"))
+        return ChatBackendSimpleSource::StatusPaused;
+    if (status == QLatin1String("needs_repair"))
+        return ChatBackendSimpleSource::StatusNeedsRepair;
+    if (status == QLatin1String("closed"))
+        return ChatBackendSimpleSource::StatusClosed;
+    return ChatBackendSimpleSource::StatusUnknown;
 }
 
-// A forked group shows how its request stands; a group no longer forked shows
-// only that it was rejoined.
-ChatBackendSimpleSource::Rejoin rejoinFor(ChatBackendSimpleSource::SyncState sync,
+// A conversation that needs repair shows how its request stands; one that no
+// longer does shows only that it was rejoined.
+ChatBackendSimpleSource::Rejoin rejoinFor(ChatBackendSimpleSource::ConvoStatus status,
                                           const QString& request, bool noOneToAsk, bool rejoined)
 {
-    if (sync != ChatBackendSimpleSource::SyncForked)
+    if (status != ChatBackendSimpleSource::StatusNeedsRepair)
         return rejoined ? ChatBackendSimpleSource::RejoinBackIn : ChatBackendSimpleSource::RejoinNone;
     if (request == QLatin1String("waiting"))
         return ChatBackendSimpleSource::RejoinWaiting;
@@ -240,13 +240,13 @@ ChatBackend::ChatBackend(QObject* parent)
     setLogDir(QString());
     setDebugData({});
     setDebugDataShown(false);
-    setCurrentSync(ChatBackendSimpleSource::SyncUnknown);
+    setCurrentStatus(ChatBackendSimpleSource::StatusUnknown);
     setCurrentRejoin(ChatBackendSimpleSource::RejoinNone);
     syncCurrentConversationMeta();
     m_rejoinWait = new QTimer(this);
     m_rejoinWait->setSingleShot(true);
     m_rejoinWait->setTimerType(Qt::PreciseTimer);
-    connect(m_rejoinWait, &QTimer::timeout, this, &ChatBackend::refreshGroupSync);
+    connect(m_rejoinWait, &QTimer::timeout, this, &ChatBackend::refreshConvoStatus);
     connect(this, &ChatBackendSimpleSource::debugDataShownChanged, this, [this](bool shown) {
         if (shown)
             refreshDebugData();
@@ -450,10 +450,10 @@ void ChatBackend::subscribeToEvents()
             [this](const QVariantList& a) { applyMembersChanged(a); });
     chat.on(QStringLiteral("conversation_deleted"),
             [this](const QVariantList& a) { applyConversationDeleted(a); });
-    chat.on(QStringLiteral("group_sync_changed"),
-            [this](const QVariantList& a) { applyGroupSyncChanged(a); });
-    chat.on(QStringLiteral("group_rejoined"),
-            [this](const QVariantList& a) { applyGroupRejoined(a); });
+    chat.on(QStringLiteral("conversation_status_changed"),
+            [this](const QVariantList& a) { applyConvoStatusChanged(a); });
+    chat.on(QStringLiteral("conversation_rejoined"),
+            [this](const QVariantList& a) { applyConversationRejoined(a); });
     chat.on(QStringLiteral("delivery_state_changed"), [this](const QVariantList& a) {
         applyDeliveryState(a.value(0).toString(), a.value(1).toString(), a.value(2).toBool());
     });
@@ -538,10 +538,10 @@ void ChatBackend::rehydrateConversations()
     }
     m_conversationModel->restoreUnreadCounts(unread);
     // The rebuilt list may now know the current conversation's kind/name.
-    const bool wasLiveGroup = currentIsGroup() && !currentHistoryOnly();
+    const bool wasHistoryOnly = currentHistoryOnly();
     syncCurrentConversationMeta();
-    if (wasLiveGroup != (currentIsGroup() && !currentHistoryOnly()))
-        deferToEventLoop([this] { refreshGroupSync(); });
+    if (wasHistoryOnly != currentHistoryOnly())
+        deferToEventLoop([this] { refreshConvoStatus(); });
 }
 
 void ChatBackend::refreshMyAddress()
@@ -619,27 +619,27 @@ void ChatBackend::showConversationMessages(const QString& convoId)
         lookUpName(sender);
 }
 
-void ChatBackend::refreshGroupSync()
+void ChatBackend::refreshConvoStatus()
 {
     m_rejoinWait->stop();
     const QString convoId = currentConversationId();
-    if (convoId.isEmpty() || !currentIsGroup() || currentHistoryOnly() || !m_moduleInitialised) {
-        setCurrentSync(ChatBackendSimpleSource::SyncUnknown);
+    if (convoId.isEmpty() || currentHistoryOnly() || !m_moduleInitialised) {
+        setCurrentStatus(ChatBackendSimpleSource::StatusUnknown);
         setCurrentRejoin(ChatBackendSimpleSource::RejoinNone);
         return;
     }
 
-    const quint64 load = ++m_syncLoads;
+    const quint64 load = ++m_statusLoads;
     logos::CallError err;
-    const ChatModule::GroupSync read = modules().chat_module.get_group_sync(convoId, &err);
+    const ChatModule::ConversationStatus read = modules().chat_module.get_conversation_status(convoId, &err);
     // A select or refresh during the nested read leaves this stale.
-    if (load != m_syncLoads || convoId != currentConversationId())
+    if (load != m_statusLoads || convoId != currentConversationId())
         return;
-    const SyncState sync = err.ok() ? syncStateFor(read.state) : ChatBackendSimpleSource::SyncUnknown;
+    const ConvoStatus status = err.ok() ? convoStatusFor(read.status) : ChatBackendSimpleSource::StatusUnknown;
     const QString request = err.ok() ? read.rejoin : QString();
-    setCurrentSync(sync);
-    setCurrentRejoin(rejoinFor(sync, request, m_noOneToAsk.contains(convoId), m_rejoined.contains(convoId)));
-    if (sync == ChatBackendSimpleSource::SyncForked && request == QLatin1String("waiting"))
+    setCurrentStatus(status);
+    setCurrentRejoin(rejoinFor(status, request, m_noOneToAsk.contains(convoId), m_rejoined.contains(convoId)));
+    if (status == ChatBackendSimpleSource::StatusNeedsRepair && request == QLatin1String("waiting"))
         m_rejoinWait->start(static_cast<int>(read.rejoin_wait_ms));
 }
 
@@ -741,7 +741,7 @@ void ChatBackend::selectConversation(QString conversationId)
     setLoadedConversationId(QString());
     setCurrentConversationId(conversationId);
     syncCurrentConversationMeta();
-    setCurrentSync(ChatBackendSimpleSource::SyncUnknown);
+    setCurrentStatus(ChatBackendSimpleSource::StatusUnknown);
     setCurrentRejoin(ChatBackendSimpleSource::RejoinNone);
     m_conversationModel->clearUnread(conversationId);
     showConversationMessages(conversationId);
@@ -757,7 +757,7 @@ void ChatBackend::selectConversation(QString conversationId)
     setDebugData({});
     if (debugDataShown())
         refreshDebugData();
-    refreshGroupSync();
+    refreshConvoStatus();
 }
 
 void ChatBackend::refreshMembers()
@@ -807,19 +807,19 @@ void ChatBackend::refreshMembers()
 void ChatBackend::rejoinGroup(QString conversationId)
 {
     if (!deliveryRunning() || !isContextReady()) {
-        report(QStringLiteral("Failed to rejoin the group: chat is not online"));
+        report(QStringLiteral("Failed to rejoin: chat is not online"));
         return;
     }
     if (conversationId.isEmpty()) {
-        report(QStringLiteral("Failed to rejoin the group: no conversation selected"));
+        report(QStringLiteral("Failed to rejoin: no conversation selected"));
         return;
     }
 
     const LogosResult res = modules().chat_module.rejoin_group(conversationId);
     if (!res.success) {
-        reportFailure(QStringLiteral("Failed to rejoin the group"), res.getError<QString>());
+        reportFailure(QStringLiteral("Failed to rejoin"), res.getError<QString>());
         if (conversationId == currentConversationId())
-            refreshGroupSync();
+            refreshConvoStatus();
         return;
     }
     if (res.value.toMap().value(QStringLiteral("outcome")).toString() == QLatin1String("no_one_to_ask"))
@@ -827,14 +827,14 @@ void ChatBackend::rejoinGroup(QString conversationId)
     else
         m_noOneToAsk.remove(conversationId);
     if (conversationId == currentConversationId())
-        refreshGroupSync();
+        refreshConvoStatus();
 }
 
 void ChatBackend::dismissRejoined(QString conversationId)
 {
     m_rejoined.remove(conversationId);
     if (conversationId == currentConversationId())
-        refreshGroupSync();
+        refreshConvoStatus();
 }
 
 void ChatBackend::refreshSessionLogs()
@@ -920,7 +920,7 @@ void ChatBackend::applyDeliveryState(const QString& state, const QString& detail
             setLoadedConversationId(QString());
             showConversationMessages(convoId);
             refreshMembers();
-            refreshGroupSync();
+            refreshConvoStatus();
         });
     }
 }
@@ -1064,35 +1064,35 @@ void ChatBackend::applyConversationDeleted(const QVariantList& args)
         // conversation, refreshMembers clears it without a module read.
         refreshMembers();
         setDebugData({});
-        refreshGroupSync();
+        refreshConvoStatus();
     }
 }
 
-void ChatBackend::applyGroupSyncChanged(const QVariantList& args)
+void ChatBackend::applyConvoStatusChanged(const QVariantList& args)
 {
     const QString convoId = args.value(0).toString();
-    // A new fork makes an earlier rejoin or empty ask moot.
-    if (args.value(1).toString() == QLatin1String("forked"))
+    // A new repair makes an earlier rejoin or empty ask moot.
+    if (args.value(1).toString() == QLatin1String("needs_repair"))
         m_rejoined.remove(convoId);
     else
         m_noOneToAsk.remove(convoId);
     deferToEventLoop([this, convoId] {
         if (convoId == currentConversationId())
-            refreshGroupSync();
+            refreshConvoStatus();
     });
     refreshDebugDataAfter(convoId);
 }
 
-void ChatBackend::applyGroupRejoined(const QVariantList& args)
+void ChatBackend::applyConversationRejoined(const QVariantList& args)
 {
     const QString convoId = args.value(0).toString();
     m_rejoined.insert(convoId);
     m_noOneToAsk.remove(convoId);
-    // The re-add changed this group's roster too.
+    // The re-add changed the roster too.
     deferToEventLoop([this, convoId] {
         if (convoId != currentConversationId())
             return;
-        refreshGroupSync();
+        refreshConvoStatus();
         refreshMembers();
     });
     refreshDebugDataAfter(convoId);

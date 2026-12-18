@@ -35,9 +35,10 @@ Rectangle {
     readonly property int selectedAvatarRamp: root.optimisticSelection ? root.optimisticSelection.avatarRamp : store.currentAvatarRamp
     readonly property string selectedPeerLabel: root.optimisticSelection ? root.optimisticSelection.peerLabel : store.currentPeerLabel
     readonly property bool selectedHistoryOnly: root.optimisticSelection ? root.optimisticSelection.historyOnly : store.currentHistoryOnly
-    // The loaded group's standing with its other members; nothing until it loads.
-    readonly property bool selectedLagging: !root.optimisticSelection && store.currentLagging
-    readonly property bool selectedForked: !root.optimisticSelection && store.currentForked
+    // How the loaded conversation is doing; nothing until it loads.
+    readonly property bool selectedPaused: !root.optimisticSelection && store.currentPaused
+    readonly property bool selectedNeedsRepair: !root.optimisticSelection && store.currentNeedsRepair
+    readonly property bool selectedClosed: !root.optimisticSelection && store.currentClosed
     readonly property string selectedRejoin: root.optimisticSelection ? "" : store.currentRejoin
     // Whether the models hold the selected conversation's data.
     readonly property bool selectionLoaded: store.loadedConversationId === root.selectedConversationId
@@ -255,8 +256,9 @@ Rectangle {
                     ready: root.selectionLoaded
                     historyOnly: root.selectedHistoryOnly
                     tracksDelivery: store.currentTracksDelivery
-                    catchingUp: root.selectedLagging
-                    forked: root.selectedForked
+                    syncing: root.selectedPaused
+                    needsRepair: root.selectedNeedsRepair
+                    closed: root.selectedClosed
                     rejoin: root.selectedRejoin
                     onRejoinRequested: store.rejoinGroup(root.selectedConversationId)
                     onRejoinDismissed: store.dismissRejoined(root.selectedConversationId)
@@ -318,7 +320,7 @@ Rectangle {
                                 memberCount: store.memberCount
                                 running: store.running
                                 ready: root.selectionLoaded
-                                membershipPaused: root.selectedLagging || root.selectedForked
+                                membershipPaused: root.selectedPaused || root.selectedNeedsRepair || root.selectedClosed
                                 onAddMemberRequested: chatPrefs.memberAddExplained ? addMemberDialog.open() : memberAddInfoDialog.open()
                             }
 

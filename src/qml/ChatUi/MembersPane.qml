@@ -26,8 +26,8 @@ Rectangle {
     // not for as long as a selection is being loaded, and the rows standing in
     // the model meanwhile are the ones left behind by the previous conversation.
     required property bool ready
-    // The group takes no membership change now: this installation is catching
-    // up with it, or out of sync with it.
+    // The group takes no membership change now: this installation is syncing
+    // with it or out of sync with it, or it has ended.
     property bool membershipPaused: false
 
     // Emitted when the user asks to add a member; the caller collects the address.

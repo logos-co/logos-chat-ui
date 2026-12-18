@@ -46,10 +46,11 @@ Rectangle {
     // Whether the thread reports when another member received a message, as
     // only GroupV3 does.
     property bool tracksDelivery: false
-    // A group this installation is catching up with, or is out of sync with,
-    // and where bringing it back in stands (see RejoinBar).
-    property bool catchingUp: false
-    property bool forked: false
+    // A conversation this installation is syncing with, is out of sync with,
+    // or that has ended, and where bringing it back in stands (see RejoinBar).
+    property bool syncing: false
+    property bool needsRepair: false
+    property bool closed: false
     property string rejoin: ""
 
     // Whether the thread is a page over the conversations, which ‹ goes back
@@ -156,7 +157,7 @@ Rectangle {
             memberCount: root.memberCount
             detailsShown: root.detailsShown
             canGoBack: root.canGoBack
-            catchingUp: root.catchingUp
+            syncing: root.syncing
             onDetailsToggled: root.detailsRequested()
             onBackRequested: root.backRequested()
         }
@@ -239,25 +240,27 @@ Rectangle {
                 visible: threadList.count === 0 && (!root.hasConversation || (root.threadReady && !settleTimer.running))
                 text: root.hasConversation ? qsTr("No messages yet") : root.hasConversations ? qsTr("Select a conversation to start chatting") : qsTr("No conversations yet. Use New chat in the sidebar to start one.")
             }
-        }
 
-        RejoinBar {
-            objectName: "rejoinBar"
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.spacing.xlarge
-            Layout.rightMargin: Theme.spacing.xlarge
-            Layout.topMargin: Theme.spacing.medium
-            Layout.bottomMargin: root.forked ? Theme.spacing.large : 0
-            forked: root.forked
-            rejoin: root.rejoin
-            onRejoinRequested: root.rejoinRequested()
-            onDismissed: root.rejoinDismissed()
+            RejoinBar {
+                objectName: "rejoinBar"
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.topMargin: Theme.spacing.small
+                anchors.leftMargin: Theme.spacing.xlarge
+                anchors.rightMargin: Theme.spacing.xlarge
+                needsRepair: root.needsRepair
+                isGroup: root.currentIsGroup
+                rejoin: root.rejoin
+                onRejoinRequested: root.rejoinRequested()
+                onDismissed: root.rejoinDismissed()
+            }
         }
 
         MessageComposer {
             id: composer
             objectName: "composer"
-            visible: !root.historyOnly && !root.forked
+            visible: !root.historyOnly && !root.closed
             Layout.fillWidth: true
             Layout.leftMargin: Theme.spacing.xlarge
             Layout.rightMargin: Theme.spacing.xlarge
@@ -293,6 +296,20 @@ Rectangle {
             //: Title of the notice standing in for the composer in a conversation kept from a previous session
             title: qsTr("From a previous session")
             message: qsTr("Chat started as a new installation, so you can read this conversation but not reply. Restoring conversations is being worked on.")
+        }
+
+        LogosNotice {
+            objectName: "closedNotice"
+            shown: root.closed && !root.historyOnly
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.spacing.xlarge
+            Layout.rightMargin: Theme.spacing.xlarge
+            Layout.topMargin: Theme.spacing.medium
+            Layout.bottomMargin: Theme.spacing.large
+            severity: LogosNotice.Info
+            //: Title of the notice standing in for the composer in a conversation that has ended
+            title: qsTr("This chat has ended")
+            message: qsTr("You can read it, but nothing more can be sent.")
         }
     }
 }

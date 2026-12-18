@@ -40,11 +40,12 @@ QtObject {
     readonly property bool currentHistoryOnly: backend ? backend.currentHistoryOnly : false
     // The protocol the current conversation runs ("GroupV3").
     readonly property string currentProtocol: backend ? backend.currentProtocol : ""
-    // The current group's standing with its other members.
-    readonly property bool currentLagging: backend ? backend.currentSync === ChatBackend.SyncLagging : false
-    readonly property bool currentForked: backend ? backend.currentSync === ChatBackend.SyncForked : false
-    // Where bringing this installation back into the current group stands, as
-    // RejoinBar names it.
+    // How the current conversation is doing with its other members.
+    readonly property bool currentPaused: backend ? backend.currentStatus === ChatBackend.StatusPaused : false
+    readonly property bool currentNeedsRepair: backend ? backend.currentStatus === ChatBackend.StatusNeedsRepair : false
+    readonly property bool currentClosed: backend ? backend.currentStatus === ChatBackend.StatusClosed : false
+    // Where bringing this installation back into the current conversation
+    // stands, as RejoinBar names it.
     readonly property string currentRejoin: {
         if (!backend)
             return "";

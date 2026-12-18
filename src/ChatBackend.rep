@@ -10,21 +10,22 @@ class ChatBackend
         Offline = 4
     }
 
-    // Whether this installation is in step with the current group's other
-    // members, as the chat module tells it. Unknown for a direct conversation.
-    ENUM SyncState {
-        SyncUnknown = 0,
-        SyncSynced = 1,
-        // A member is ahead and this one is catching up.
-        SyncLagging = 2,
-        // A hint of a fork, not yet confirmed.
-        SyncSuspect = 3,
-        // Out of the group's state: part of it is unreadable until another
-        // member re-adds this one.
-        SyncForked = 4
+    // How the current conversation is doing, as the chat module reports it.
+    // Unknown for a conversation from a previous session.
+    ENUM ConvoStatus {
+        StatusUnknown = 0,
+        StatusHealthy = 1,
+        // It takes no changes for now, as while this installation syncs.
+        StatusPaused = 2,
+        // Out of the conversation's state: part of it is unreadable until
+        // another member re-adds this one.
+        StatusNeedsRepair = 3,
+        // Ended: it reads back, but nothing more can be sent.
+        StatusClosed = 4
     }
 
-    // Where bringing this installation back into the current group stands.
+    // Where bringing this installation back into the current conversation
+    // stands.
     ENUM Rejoin {
         RejoinNone = 0,
         // A member was asked and may still answer.
@@ -33,7 +34,7 @@ class ChatBackend
         RejoinUnanswered = 2,
         // The last ask found no member able to answer yet.
         RejoinNoOneToAsk = 3,
-        // A re-add landed, until dismissRejoined or the next fork.
+        // A re-add landed, until dismissRejoined or the next repair needed.
         RejoinBackIn = 4
     }
 
@@ -119,7 +120,7 @@ class ChatBackend
     // when the current conversation changes or reports a message or a roster
     // change.
     PROP(bool debugDataShown READWRITE)
-    PROP(SyncState currentSync READONLY)
+    PROP(ConvoStatus currentStatus READONLY)
     PROP(Rejoin currentRejoin READONLY)
 
     SLOT(void createConversation(QString peerAddress))
@@ -137,10 +138,11 @@ class ChatBackend
     SLOT(void refreshSessionLogs())
     // Reads the current conversation's debug data into debugData.
     SLOT(void refreshDebugData())
-    // Asks a forked group to bring this installation back in: a member at
-    // first, nobody while that one may still answer, another one after.
+    // Asks a conversation that needs repair to bring this installation back
+    // in: a member at first, nobody while that one may still answer, another
+    // one after.
     SLOT(void rejoinGroup(QString conversationId))
-    // Clears the back-in note of a group this installation rejoined.
+    // Clears the back-in note of a conversation this installation rejoined.
     SLOT(void dismissRejoined(QString conversationId))
 
     // A message the module refused, so the composer can offer the text back.
