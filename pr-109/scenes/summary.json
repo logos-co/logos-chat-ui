@@ -11,6 +11,7 @@
     "view-group-closed",
     "view-group-out-of-sync",
     "view-group-pending",
+    "view-group-rejoin-waiting",
     "view-group-syncing",
     "view-history-direct",
     "view-history-group",
@@ -45,6 +46,7 @@
     "view-group-back-in",
     "view-group-closed",
     "view-group-out-of-sync",
+    "view-group-rejoin-waiting",
     "view-group-syncing"
   ],
   "removed": []
