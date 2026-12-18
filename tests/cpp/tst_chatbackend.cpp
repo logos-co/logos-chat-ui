@@ -64,6 +64,9 @@ private slots:
     void loadsNothingForAConversationDeletedWhileLoading();
     void listsTheMembersOfTheConversationSelectedDuringTheirRead();
     void keepsTheMembersThatChangedDuringARead();
+    void asksToRepairAConversation();
+    void notesARejoinUntilDismissedOrNeededAgain();
+    void readsADirectConversationsStatus();
 
 private:
     QTemporaryDir m_logs;
@@ -998,6 +1001,90 @@ void TestChatBackend::keepsTheMembersThatChangedDuringARead()
     QTRY_VERIFY_WITH_TIMEOUT(joined, 1000);
 
     QCOMPARE(backend.memberModel()->rowCount(), 2);
+}
+
+// A group on screen, out of sync with its other members.
+static void openGroupNeedingRepair(LogosModules& modules)
+{
+    modules.chat_module.deliveryState = QStringLiteral("online");
+    ChatModule::Conversation group;
+    group.convo_id = QStringLiteral("group");
+    group.kind = QStringLiteral("group");
+    group.protocol = QStringLiteral("GroupV3");
+    modules.chat_module.conversations = { group };
+    modules.chat_module.convoStatus = QStringLiteral("needs_repair");
+}
+
+// The rejoin button asks the chat module to repair the conversation, which
+// waits on it until its status changes.
+void TestChatBackend::asksToRepairAConversation()
+{
+    LogosModules modules;
+    place(modules);
+    openGroupNeedingRepair(modules);
+
+    ChatBackend backend;
+    load(backend, modules);
+    backend.selectConversation(QStringLiteral("group"));
+    QCOMPARE(backend.currentStatus(), ChatBackendSimpleSource::StatusNeedsRepair);
+
+    QVERIFY(!backend.currentRepairing());
+
+    backend.repairConversation(QStringLiteral("group"));
+    QCOMPARE(modules.chat_module.repairsAsked, QStringList({ QStringLiteral("group") }));
+    QCOMPARE(backend.currentStatus(), ChatBackendSimpleSource::StatusNeedsRepair);
+    QVERIFY(backend.currentRepairing());
+    QVERIFY(!backend.currentRejoined());
+
+    modules.chat_module.emitEvent(QStringLiteral("conversation_status_changed"),
+                                  { QStringLiteral("group"), QStringLiteral("paused") });
+    QTRY_VERIFY_WITH_TIMEOUT(!backend.currentRepairing(), 1000);
+}
+
+// A landed rejoin is noted until dismissed, or until repair is needed again.
+void TestChatBackend::notesARejoinUntilDismissedOrNeededAgain()
+{
+    LogosModules modules;
+    place(modules);
+    openGroupNeedingRepair(modules);
+
+    ChatBackend backend;
+    load(backend, modules);
+    backend.selectConversation(QStringLiteral("group"));
+
+    modules.chat_module.convoStatus = QStringLiteral("healthy");
+    modules.chat_module.emitEvent(QStringLiteral("conversation_rejoined"), { QStringLiteral("group") });
+    QTRY_COMPARE_WITH_TIMEOUT(backend.currentRejoined(), true, 1000);
+    QCOMPARE(backend.currentStatus(), ChatBackendSimpleSource::StatusHealthy);
+
+    backend.dismissRejoined(QStringLiteral("group"));
+    QVERIFY(!backend.currentRejoined());
+
+    modules.chat_module.emitEvent(QStringLiteral("conversation_rejoined"), { QStringLiteral("group") });
+    QTRY_COMPARE_WITH_TIMEOUT(backend.currentRejoined(), true, 1000);
+    modules.chat_module.convoStatus = QStringLiteral("needs_repair");
+    modules.chat_module.emitEvent(QStringLiteral("conversation_status_changed"),
+                                  { QStringLiteral("group"), QStringLiteral("needs_repair") });
+    QTRY_COMPARE_WITH_TIMEOUT(backend.currentStatus(), ChatBackendSimpleSource::StatusNeedsRepair, 1000);
+    QVERIFY(!backend.currentRejoined());
+}
+
+// A direct conversation reports its status like a group.
+void TestChatBackend::readsADirectConversationsStatus()
+{
+    LogosModules modules;
+    place(modules);
+    modules.chat_module.deliveryState = QStringLiteral("online");
+    ChatModule::Conversation direct;
+    direct.convo_id = QStringLiteral("direct");
+    direct.kind = QStringLiteral("direct");
+    modules.chat_module.conversations = { direct };
+    modules.chat_module.convoStatus = QStringLiteral("paused");
+
+    ChatBackend backend;
+    load(backend, modules);
+    backend.selectConversation(QStringLiteral("direct"));
+    QCOMPARE(backend.currentStatus(), ChatBackendSimpleSource::StatusPaused);
 }
 
 QTEST_MAIN(TestChatBackend)

@@ -81,6 +81,7 @@ if(CHAT_UI_QML_DEVTOOLS)
             src/qml/ChatUi/MemberDelegate.qml
             src/qml/ChatUi/ConversationsPane.qml
             src/qml/ChatUi/MessageThreadPane.qml
+            src/qml/ChatUi/RejoinBar.qml
             src/qml/ChatUi/MembersPane.qml
             src/qml/ChatUi/NewConversationDialog.qml
             src/qml/ChatUi/NewGroupDialog.qml

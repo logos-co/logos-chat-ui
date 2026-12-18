@@ -46,6 +46,14 @@ Rectangle {
     // Whether the thread reports when another member received a message, as
     // only GroupV3 does.
     property bool tracksDelivery: false
+    // A conversation this installation is syncing with, is out of sync with,
+    // or that has ended, one it asked to rejoin, and one it was brought back
+    // into (see RejoinBar).
+    property bool syncing: false
+    property bool needsRepair: false
+    property bool closed: false
+    property bool rejoined: false
+    property bool repairing: false
 
     // Whether the thread is a page over the conversations, which ‹ goes back
     // to.
@@ -55,6 +63,8 @@ Rectangle {
     // Requests the conversation's details; emitted from the header's toggle.
     signal detailsRequested
     signal backRequested
+    signal rejoinRequested
+    signal rejoinDismissed
 
     // Whether the thread may render its rows.
     readonly property bool threadReady: root.hasConversation && root.ready
@@ -149,6 +159,7 @@ Rectangle {
             memberCount: root.memberCount
             detailsShown: root.detailsShown
             canGoBack: root.canGoBack
+            syncing: root.syncing
             onDetailsToggled: root.detailsRequested()
             onBackRequested: root.backRequested()
         }
@@ -174,8 +185,9 @@ Rectangle {
                 header: Item {
                     height: Theme.spacing.medium
                 }
+                // The oldest end, kept clear of the bar pinned over it.
                 footer: Item {
-                    height: Theme.spacing.medium
+                    height: Theme.spacing.medium + (rejoinBar.visible ? rejoinBar.height + rejoinBar.anchors.topMargin : 0)
                 }
 
                 delegate: MessageDelegate {
@@ -231,12 +243,29 @@ Rectangle {
                 visible: threadList.count === 0 && (!root.hasConversation || (root.threadReady && !settleTimer.running))
                 text: root.hasConversation ? qsTr("No messages yet") : root.hasConversations ? qsTr("Select a conversation to start chatting") : qsTr("No conversations yet. Use New chat in the sidebar to start one.")
             }
+
+            RejoinBar {
+                id: rejoinBar
+                objectName: "rejoinBar"
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.topMargin: Theme.spacing.small
+                anchors.leftMargin: Theme.spacing.xlarge
+                anchors.rightMargin: Theme.spacing.xlarge
+                needsRepair: root.needsRepair
+                isGroup: root.currentIsGroup
+                rejoined: root.rejoined
+                repairing: root.repairing
+                onRejoinRequested: root.rejoinRequested()
+                onDismissed: root.rejoinDismissed()
+            }
         }
 
         MessageComposer {
             id: composer
             objectName: "composer"
-            visible: !root.historyOnly
+            visible: !root.historyOnly && !root.closed
             Layout.fillWidth: true
             Layout.leftMargin: Theme.spacing.xlarge
             Layout.rightMargin: Theme.spacing.xlarge
@@ -247,7 +276,7 @@ Rectangle {
             // Name the reason the composer is closed: being connected with
             // nothing selected is not the same as having no connection.
             disabledPlaceholder: root.running ? qsTr("Select a conversation to start chatting") : qsTr("Chat not connected")
-            submitEnabled: root.running && root.hasConversation
+            submitEnabled: root.running && root.hasConversation && !root.closed
             onSubmitted: function (text) {
                 // From wherever the user had scrolled to: at the newest end, the
                 // list keeps the sent message in view when it lands.
@@ -272,6 +301,20 @@ Rectangle {
             //: Title of the notice standing in for the composer in a conversation kept from a previous session
             title: qsTr("From a previous session")
             message: qsTr("Chat started as a new installation, so you can read this conversation but not reply. Restoring conversations is being worked on.")
+        }
+
+        LogosNotice {
+            objectName: "closedNotice"
+            shown: root.closed && !root.historyOnly
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.spacing.xlarge
+            Layout.rightMargin: Theme.spacing.xlarge
+            Layout.topMargin: Theme.spacing.medium
+            Layout.bottomMargin: Theme.spacing.large
+            severity: LogosNotice.Info
+            //: Title of the notice standing in for the composer in a conversation that has ended
+            title: qsTr("This chat has ended")
+            message: qsTr("You can read it, but nothing more can be sent.")
         }
     }
 }

@@ -10,6 +10,7 @@
 #include "logos_sdk.h"
 
 #include <QCoreApplication>
+#include <QDeadlineTimer>
 #include <QDateTime>
 #include <QDebug>
 #include <QFileInfo>
@@ -26,6 +27,8 @@ namespace {
 // Preview cap; mirrors chat_module's own 160-char truncation so a live preview
 // matches the one a rehydrate reads back from the module.
 constexpr int kPreviewMaxChars = 160;
+// How long the design says a repair can take.
+constexpr qint64 kRepairWaitMs = 6 * 60 * 1000;
 constexpr const char* kDefaultDeliveryPreset = "logos.test";
 // How much of the chat core's account of a run to keep.
 // TODO: expose to the client through the UI in the future.
@@ -171,6 +174,19 @@ protected:
     }
 };
 
+ChatBackendSimpleSource::ConvoStatus convoStatusFor(const QString& status)
+{
+    if (status == QLatin1String("healthy"))
+        return ChatBackendSimpleSource::StatusHealthy;
+    if (status == QLatin1String("paused"))
+        return ChatBackendSimpleSource::StatusPaused;
+    if (status == QLatin1String("needs_repair"))
+        return ChatBackendSimpleSource::StatusNeedsRepair;
+    if (status == QLatin1String("closed"))
+        return ChatBackendSimpleSource::StatusClosed;
+    return ChatBackendSimpleSource::StatusUnknown;
+}
+
 } // namespace
 
 // QtCore Settings (QSettings) persists only when the application has an
@@ -212,7 +228,13 @@ ChatBackend::ChatBackend(QObject* parent)
     setLogDir(QString());
     setDebugData({});
     setDebugDataShown(false);
+    setCurrentStatus(ChatBackendSimpleSource::StatusUnknown);
+    setCurrentRejoined(false);
+    setCurrentRepairing(false);
     syncCurrentConversationMeta();
+    m_repairWait = new QTimer(this);
+    m_repairWait->setSingleShot(true);
+    connect(m_repairWait, &QTimer::timeout, this, &ChatBackend::refreshConvoStatus);
     connect(this, &ChatBackendSimpleSource::debugDataShownChanged, this, [this](bool shown) {
         if (shown)
             refreshDebugData();
@@ -416,6 +438,10 @@ void ChatBackend::subscribeToEvents()
             [this](const QVariantList& a) { applyMembersChanged(a); });
     chat.on(QStringLiteral("conversation_deleted"),
             [this](const QVariantList& a) { applyConversationDeleted(a); });
+    chat.on(QStringLiteral("conversation_status_changed"),
+            [this](const QVariantList& a) { applyConvoStatusChanged(a); });
+    chat.on(QStringLiteral("conversation_rejoined"),
+            [this](const QVariantList& a) { applyConversationRejoined(a); });
     chat.on(QStringLiteral("delivery_state_changed"), [this](const QVariantList& a) {
         applyDeliveryState(a.value(0).toString(), a.value(1).toString(), a.value(2).toBool());
     });
@@ -500,7 +526,10 @@ void ChatBackend::rehydrateConversations()
     }
     m_conversationModel->restoreUnreadCounts(unread);
     // The rebuilt list may now know the current conversation's kind/name.
+    const bool wasHistoryOnly = currentHistoryOnly();
     syncCurrentConversationMeta();
+    if (wasHistoryOnly != currentHistoryOnly())
+        deferToEventLoop([this] { refreshConvoStatus(); });
 }
 
 void ChatBackend::refreshMyAddress()
@@ -576,6 +605,37 @@ void ChatBackend::showConversationMessages(const QString& convoId)
     setLoadedConversationId(convoId);
     for (const QString& sender : senders)
         lookUpName(sender);
+}
+
+void ChatBackend::refreshConvoStatus()
+{
+    m_repairWait->stop();
+    const QString convoId = currentConversationId();
+    if (convoId.isEmpty() || currentHistoryOnly() || !m_moduleInitialised) {
+        setCurrentStatus(ChatBackendSimpleSource::StatusUnknown);
+        setCurrentRejoined(false);
+        setCurrentRepairing(false);
+        return;
+    }
+
+    const quint64 load = ++m_statusLoads;
+    logos::CallError err;
+    const QString read = modules().chat_module.get_conversation_status(convoId, &err);
+    // A select or refresh during the nested read leaves this stale.
+    if (load != m_statusLoads || convoId != currentConversationId())
+        return;
+    const ConvoStatus status = err.ok() ? convoStatusFor(read) : ChatBackendSimpleSource::StatusUnknown;
+    setCurrentStatus(status);
+    setCurrentRejoined(status != ChatBackendSimpleSource::StatusNeedsRepair && m_rejoined.contains(convoId));
+
+    const auto repair = m_repairs.constFind(convoId);
+    const bool repairing = status == ChatBackendSimpleSource::StatusNeedsRepair && repair != m_repairs.cend()
+        && !repair->hasExpired();
+    if (repairing)
+        m_repairWait->start(static_cast<int>(repair->remainingTime()));
+    else
+        m_repairs.remove(convoId);
+    setCurrentRepairing(repairing);
 }
 
 void ChatBackend::deferToEventLoop(std::function<void()> work)
@@ -676,6 +736,9 @@ void ChatBackend::selectConversation(QString conversationId)
     setLoadedConversationId(QString());
     setCurrentConversationId(conversationId);
     syncCurrentConversationMeta();
+    setCurrentStatus(ChatBackendSimpleSource::StatusUnknown);
+    setCurrentRejoined(false);
+    setCurrentRepairing(false);
     m_conversationModel->clearUnread(conversationId);
     showConversationMessages(conversationId);
     // Reset the roster on every switch: a conversation whose roster we can't
@@ -690,6 +753,7 @@ void ChatBackend::selectConversation(QString conversationId)
     setDebugData({});
     if (debugDataShown())
         refreshDebugData();
+    refreshConvoStatus();
 }
 
 void ChatBackend::refreshMembers()
@@ -734,6 +798,33 @@ void ChatBackend::refreshMembers()
     // counted separately.
     setMemberCount(committed);
     setPendingMemberCount(static_cast<int>(members.size()) - committed);
+}
+
+void ChatBackend::repairConversation(QString conversationId)
+{
+    if (!deliveryRunning() || !isContextReady()) {
+        report(QStringLiteral("Failed to repair the conversation: chat is not online"));
+        return;
+    }
+    if (conversationId.isEmpty()) {
+        report(QStringLiteral("Failed to repair the conversation: no conversation selected"));
+        return;
+    }
+
+    const LogosResult res = modules().chat_module.repair_conversation(conversationId);
+    if (res.success)
+        m_repairs.insert(conversationId, QDeadlineTimer(kRepairWaitMs));
+    else
+        reportFailure(QStringLiteral("Failed to repair the conversation"), res.getError<QString>());
+    if (conversationId == currentConversationId())
+        refreshConvoStatus();
+}
+
+void ChatBackend::dismissRejoined(QString conversationId)
+{
+    m_rejoined.remove(conversationId);
+    if (conversationId == currentConversationId())
+        refreshConvoStatus();
 }
 
 void ChatBackend::refreshSessionLogs()
@@ -819,6 +910,7 @@ void ChatBackend::applyDeliveryState(const QString& state, const QString& detail
             setLoadedConversationId(QString());
             showConversationMessages(convoId);
             refreshMembers();
+            refreshConvoStatus();
         });
     }
 }
@@ -962,5 +1054,35 @@ void ChatBackend::applyConversationDeleted(const QVariantList& args)
         // conversation, refreshMembers clears it without a module read.
         refreshMembers();
         setDebugData({});
+        refreshConvoStatus();
     }
+}
+
+void ChatBackend::applyConvoStatusChanged(const QVariantList& args)
+{
+    const QString convoId = args.value(0).toString();
+    m_repairs.remove(convoId);
+    // A new repair makes an earlier rejoin moot.
+    if (args.value(1).toString() == QLatin1String("needs_repair"))
+        m_rejoined.remove(convoId);
+    deferToEventLoop([this, convoId] {
+        if (convoId == currentConversationId())
+            refreshConvoStatus();
+    });
+    refreshDebugDataAfter(convoId);
+}
+
+void ChatBackend::applyConversationRejoined(const QVariantList& args)
+{
+    const QString convoId = args.value(0).toString();
+    m_rejoined.insert(convoId);
+    m_repairs.remove(convoId);
+    // The re-add changed the roster too.
+    deferToEventLoop([this, convoId] {
+        if (convoId != currentConversationId())
+            return;
+        refreshConvoStatus();
+        refreshMembers();
+    });
+    refreshDebugDataAfter(convoId);
 }

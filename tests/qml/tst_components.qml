@@ -509,6 +509,14 @@ Item {
         signalName: "addMemberRequested"
     }
     SignalSpy {
+        id: rejoinRequestedSpy
+        signalName: "rejoinRequested"
+    }
+    SignalSpy {
+        id: rejoinDismissedSpy
+        signalName: "rejoinDismissed"
+    }
+    SignalSpy {
         id: conversationSelectedSpy
         signalName: "conversationSelected"
     }
@@ -904,6 +912,89 @@ Item {
             verify(!composer.visible, "a kept conversation has no composer");
             verify(notice.visible, "the notice says why");
             verify(findField(pane, "threadList").visible, "its messages still show");
+        }
+
+        // Out of sync with a conversation, a bar pinned over the messages
+        // offers the rejoin; once back in, a note stays there.
+        function test_threadPaneRejoin() {
+            const pane = createTemporaryObject(messageThreadPaneC, testRoot);
+            verify(pane, "the thread pane must instantiate");
+            pane.width = 400;
+            pane.height = 300;
+            const composer = findField(pane, "composer");
+            const bar = findField(pane, "rejoinBar");
+            const button = findField(pane, "rejoinButton");
+            verify(composer && bar && button, "the composer, the bar and its button must be reachable");
+            verify(!bar.visible, "a group in step shows no bar");
+
+            pane.currentIsGroup = true;
+            pane.needsRepair = true;
+            verify(composer.visible, "out of sync, the composer stays");
+            verify(bar.visible, "and the bar is pinned over the messages");
+            const list = findField(pane, "threadList");
+            compare(bar.y, list.y + Theme.spacing.small, "at their top");
+            verify(list.footerItem.height >= bar.y + bar.height, "and the oldest message scrolls clear of it");
+            compare(findField(pane, "rejoinTitle").text, "You're out of sync with this group");
+            rejoinRequestedSpy.target = pane;
+            rejoinRequestedSpy.clear();
+            button.clicked();
+            compare(rejoinRequestedSpy.count, 1, "the button asks to rejoin");
+            compare(button.labelItem.color, Theme.palette.backgroundBlack, "dark text on the accent");
+
+            pane.repairing = true;
+            verify(!button.enabled, "nothing more to ask while it is under way");
+            compare(button.text, "Waiting…");
+            compare(findField(pane, "rejoinTitle").text, "Asked a member to bring you back in");
+            verify(findField(pane, "rejoinSpinner").visible, "a spinner shows it is under way");
+            pane.repairing = false;
+
+            pane.needsRepair = false;
+            pane.rejoined = true;
+            verify(bar.visible, "back in, a note stays over the messages");
+            compare(findField(pane, "rejoinDot").color, Theme.palette.success, "marked as good news");
+            verify(!button.visible, "and nothing to rejoin");
+            rejoinDismissedSpy.target = pane;
+            rejoinDismissedSpy.clear();
+            findField(pane, "rejoinDismissButton").clicked();
+            compare(rejoinDismissedSpy.count, 1, "the note can be dismissed");
+
+            pane.rejoined = false;
+            verify(!bar.visible, "a group in step again shows no bar");
+
+            pane.currentIsGroup = false;
+            pane.needsRepair = true;
+            compare(findField(pane, "rejoinTitle").text, "You're out of sync with this chat");
+            compare(button.text, "Rejoin chat", "a direct chat is named as a chat");
+        }
+
+        // An ended conversation reads back, with a notice in place of the composer.
+        function test_threadPaneClosed() {
+            const pane = createTemporaryObject(messageThreadPaneC, testRoot);
+            verify(pane, "the thread pane must instantiate");
+            pane.width = 400;
+            pane.height = 300;
+            const composer = findField(pane, "composer");
+            const notice = findField(pane, "closedNotice");
+            verify(composer && notice, "the composer and the notice must be reachable");
+            verify(!notice.visible, "an open conversation has no notice");
+            pane.closed = true;
+            verify(!composer.visible, "an ended one has no composer");
+            verify(!composer.submitEnabled, "nor can a hidden one send");
+            verify(notice.visible, "and the notice says why");
+        }
+
+        // Syncing is noted beside the name only once it has lasted a while.
+        function test_threadHeaderSyncing() {
+            const header = createTemporaryObject(threadHeaderC, testRoot);
+            verify(header, "the header must instantiate");
+            const chip = findField(header, "syncingChip");
+            verify(chip, "the chip must be reachable");
+            verify(!chip.visible, "a group in step has no chip");
+            header.syncing = true;
+            verify(!chip.visible, "a short sync shows nothing");
+            tryVerify(() => chip.visible, 5000, "a lasting one shows the chip");
+            header.syncing = false;
+            verify(!chip.visible, "synced, the chip goes");
         }
 
         // A sent message comes into view from wherever the thread had been
@@ -1908,6 +1999,9 @@ Item {
             pane.running = false;
             verify(!btn.enabled, "disabled while not running");
             pane.running = true;
+            pane.membershipPaused = true;
+            verify(!btn.enabled, "disabled while the group takes no membership change");
+            pane.membershipPaused = false;
 
             addMemberReqSpy.target = pane;
             addMemberReqSpy.clear();

@@ -12,6 +12,13 @@ QtObject {
         Error,
         Offline
     }
+    enum ConvoStatus {
+        StatusUnknown,
+        StatusHealthy,
+        StatusPaused,
+        StatusNeedsRepair,
+        StatusClosed
+    }
 
     property int chatStatus: ChatBackend.Stopped
     property bool deliveryAdopted: false
@@ -40,6 +47,9 @@ QtObject {
     property var errors: []
     property var debugData: ({})
     property bool debugDataShown: false
+    property int currentStatus: ChatBackend.StatusUnknown
+    property bool currentRejoined: false
+    property bool currentRepairing: false
 
     signal sendFailed(string conversationId, string content)
     signal error(string message)
@@ -64,5 +74,9 @@ QtObject {
     function refreshSessionLogs() {
     }
     function refreshDebugData() {
+    }
+    function repairConversation(conversationId: string) {
+    }
+    function dismissRejoined(conversationId: string) {
     }
 }

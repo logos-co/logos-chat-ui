@@ -27,6 +27,9 @@ Rectangle {
     property bool detailsShown: false
     // Whether ‹ shows, for a thread that is a page over the conversations.
     property bool canGoBack: false
+    // The conversation takes no changes while this installation syncs; noted
+    // only once it has lasted a few seconds.
+    property bool syncing: false
 
     signal detailsToggled
     signal backRequested
@@ -83,6 +86,31 @@ Rectangle {
                     Layout.fillWidth: true
                     // Rounded up: the layout hands out whole pixels, and a text a fraction short elides.
                     Layout.maximumWidth: Math.ceil(implicitWidth)
+                }
+
+                Rectangle {
+                    objectName: "syncingChip"
+                    visible: root.syncing && !syncingDelay.running
+                    implicitWidth: syncingText.implicitWidth + 2 * Theme.spacing.small
+                    implicitHeight: 22
+                    radius: height / 2
+                    color: Theme.palette.backgroundButton
+
+                    LogosText {
+                        id: syncingText
+                        anchors.centerIn: parent
+                        //: Note beside a conversation's name while this installation syncs with its other members
+                        text: qsTr("Syncing…")
+                        color: Theme.palette.textSecondary
+                        font.pixelSize: 11
+                        font.weight: Theme.typography.weightMedium
+                    }
+
+                    Timer {
+                        id: syncingDelay
+                        interval: 3000
+                        running: root.syncing
+                    }
                 }
 
                 LogosText {

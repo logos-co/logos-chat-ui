@@ -40,6 +40,14 @@ QtObject {
     readonly property bool currentHistoryOnly: backend ? backend.currentHistoryOnly : false
     // The protocol the current conversation runs ("GroupV3").
     readonly property string currentProtocol: backend ? backend.currentProtocol : ""
+    // How the current conversation is doing with its other members.
+    readonly property bool currentPaused: backend ? backend.currentStatus === ChatBackend.StatusPaused : false
+    readonly property bool currentNeedsRepair: backend ? backend.currentStatus === ChatBackend.StatusNeedsRepair : false
+    readonly property bool currentClosed: backend ? backend.currentStatus === ChatBackend.StatusClosed : false
+    // This installation was brought back into the current conversation.
+    readonly property bool currentRejoined: backend ? backend.currentRejoined : false
+    // A repair asked for in the current conversation may still be under way.
+    readonly property bool currentRepairing: backend ? backend.currentRepairing : false
     // Only GroupV3 reports when another member received a message.
     readonly property bool currentTracksDelivery: currentProtocol === "GroupV3"
     // This account's own address, empty until the module has initialised, and
@@ -110,6 +118,14 @@ QtObject {
     function addMembers(conversationId, addresses) {
         if (backend && conversationId !== "")
             backend.addGroupMembers(conversationId, addresses);
+    }
+    function repairConversation(conversationId) {
+        if (backend && conversationId !== "")
+            backend.repairConversation(conversationId);
+    }
+    function dismissRejoined(conversationId) {
+        if (backend && conversationId !== "")
+            backend.dismissRejoined(conversationId);
     }
     function saveMyAccountName(name) {
         if (backend)

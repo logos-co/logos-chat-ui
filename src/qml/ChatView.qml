@@ -35,6 +35,14 @@ Rectangle {
     readonly property int selectedAvatarRamp: root.optimisticSelection ? root.optimisticSelection.avatarRamp : store.currentAvatarRamp
     readonly property string selectedPeerLabel: root.optimisticSelection ? root.optimisticSelection.peerLabel : store.currentPeerLabel
     readonly property bool selectedHistoryOnly: root.optimisticSelection ? root.optimisticSelection.historyOnly : store.currentHistoryOnly
+    // How the loaded conversation is doing; nothing until it loads.
+    readonly property bool selectedPaused: !root.optimisticSelection && store.currentPaused
+    readonly property bool selectedNeedsRepair: !root.optimisticSelection && store.currentNeedsRepair
+    readonly property bool selectedClosed: !root.optimisticSelection && store.currentClosed
+    // The loaded group takes no membership change now.
+    readonly property bool membershipPaused: root.selectedPaused || root.selectedNeedsRepair || root.selectedClosed
+    readonly property bool selectedRejoined: !root.optimisticSelection && store.currentRejoined
+    readonly property bool selectedRepairing: !root.optimisticSelection && store.currentRepairing
     // Whether the models hold the selected conversation's data.
     readonly property bool selectionLoaded: store.loadedConversationId === root.selectedConversationId
     // A group's roster, which a conversation from a previous session does not
@@ -251,6 +259,13 @@ Rectangle {
                     ready: root.selectionLoaded
                     historyOnly: root.selectedHistoryOnly
                     tracksDelivery: store.currentTracksDelivery
+                    syncing: root.selectedPaused
+                    needsRepair: root.selectedNeedsRepair
+                    closed: root.selectedClosed
+                    rejoined: root.selectedRejoined
+                    repairing: root.selectedRepairing
+                    onRejoinRequested: store.repairConversation(root.selectedConversationId)
+                    onRejoinDismissed: store.dismissRejoined(root.selectedConversationId)
                     canGoBack: conversations.showingDetail
                     onBackRequested: conversations.detailOpen = false
                     onMessageSubmitted: function (text) {
@@ -309,6 +324,7 @@ Rectangle {
                                 memberCount: store.memberCount
                                 running: store.running
                                 ready: root.selectionLoaded
+                                membershipPaused: root.membershipPaused
                                 onAddMemberRequested: chatPrefs.memberAddExplained ? addMemberDialog.open() : memberAddInfoDialog.open()
                             }
 
@@ -406,7 +422,8 @@ Rectangle {
     AddMemberDialog {
         id: addMemberDialog
         onAddressesEntered: function (addresses) {
-            store.addMembers(root.selectedConversationId, addresses);
+            if (!root.membershipPaused)
+                store.addMembers(root.selectedConversationId, addresses);
         }
     }
 
@@ -415,8 +432,14 @@ Rectangle {
         onConfirmed: function (dontShowAgain) {
             if (dontShowAgain)
                 chatPrefs.memberAddExplained = true;
-            addMemberDialog.open();
+            if (!root.membershipPaused)
+                addMemberDialog.open();
         }
+    }
+
+    onMembershipPausedChanged: if (root.membershipPaused) {
+        addMemberDialog.close();
+        memberAddInfoDialog.close();
     }
 
     // Persisted UI preferences.

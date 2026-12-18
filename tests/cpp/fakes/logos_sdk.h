@@ -122,6 +122,10 @@ public:
     // What get_debug_data answers, and how many times it was asked.
     QVariantMap debugData;
     int debugDataReads = 0;
+    // What get_conversation_status answers, for every conversation.
+    QString convoStatus = QStringLiteral("unknown");
+    // The conversations repair_conversation was asked for.
+    QStringList repairsAsked;
 
     void goOnline()
     {
@@ -238,6 +242,13 @@ public:
     {
         ++debugDataReads;
         return {true, debugData, {}};
+    }
+
+    QString get_conversation_status(const QString&, logos::CallError* = nullptr) { return convoStatus; }
+    LogosResult repair_conversation(const QString& conversationId, logos::CallError* = nullptr)
+    {
+        repairsAsked.append(conversationId);
+        return {true, {}, {}};
     }
 
 private:

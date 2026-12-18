@@ -22,6 +22,7 @@ ConversationDelegate 1.0 ConversationDelegate.qml
 MemberDelegate 1.0 MemberDelegate.qml
 ConversationsPane 1.0 ConversationsPane.qml
 MessageThreadPane 1.0 MessageThreadPane.qml
+RejoinBar 1.0 RejoinBar.qml
 MembersPane 1.0 MembersPane.qml
 NewConversationDialog 1.0 NewConversationDialog.qml
 NewGroupDialog 1.0 NewGroupDialog.qml
