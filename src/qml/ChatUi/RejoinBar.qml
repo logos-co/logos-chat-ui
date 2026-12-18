@@ -18,19 +18,22 @@ Rectangle {
     property bool isGroup: true
     // Brought back in since it last needed repair.
     property bool rejoined: false
+    // Asked to be brought back in, and may still be.
+    property bool repairing: false
 
     signal rejoinRequested
     signal dismissed
 
+    readonly property bool waiting: root.needsRepair && root.repairing
     readonly property bool backIn: !root.needsRepair && root.rejoined
     readonly property color accent: root.backIn ? Theme.palette.success : Theme.palette.warning
 
     visible: root.needsRepair || root.backIn
     implicitHeight: row.implicitHeight + 2 * Theme.spacing.small
     radius: Theme.spacing.radiusLarge
-    color: Qt.tint(Theme.palette.background, Theme.colors.getColor(root.accent, 0.10))
+    color: root.waiting ? Theme.palette.backgroundSecondary : Qt.tint(Theme.palette.background, Theme.colors.getColor(root.accent, 0.10))
     border.width: 1
-    border.color: Theme.colors.getColor(root.accent, 0.35)
+    border.color: root.waiting ? Theme.palette.borderHairline : Theme.colors.getColor(root.accent, 0.35)
 
     RectangularShadow {
         objectName: "rejoinShadow"
@@ -51,10 +54,20 @@ Rectangle {
 
         Rectangle {
             objectName: "rejoinDot"
+            visible: !root.waiting
             implicitWidth: 8
             implicitHeight: 8
             radius: 4
             color: root.accent
+        }
+
+        LogosSpinner {
+            objectName: "rejoinSpinner"
+            visible: root.waiting
+            running: root.waiting
+            implicitWidth: 14
+            implicitHeight: 14
+            ringColor: Theme.palette.textSecondary
         }
 
         ColumnLayout {
@@ -68,6 +81,9 @@ Rectangle {
                     if (root.backIn)
                         //: Title of the bar in a conversation this installation was brought back into
                         return root.isGroup ? qsTr("You're back in this group") : qsTr("You're back in this chat");
+                    if (root.waiting)
+                        //: Title of the bar while a member is asked to bring this installation back in
+                        return qsTr("Asked a member to bring you back in");
                     //: Title of the bar over the messages of a conversation this installation is out of sync with
                     return root.isGroup ? qsTr("You're out of sync with this group") : qsTr("You're out of sync with this chat");
                 }
@@ -79,7 +95,13 @@ Rectangle {
             LogosText {
                 objectName: "rejoinDetail"
                 Layout.fillWidth: true
-                text: root.backIn ? qsTr("Messages sent while you were out of sync may be missing.") : qsTr("You and some members can't see each other's messages.")
+                text: {
+                    if (root.backIn)
+                        return qsTr("Messages sent while you were out of sync may be missing.");
+                    if (root.waiting)
+                        return qsTr("This can take up to 6 minutes.");
+                    return qsTr("You and some members can't see each other's messages.");
+                }
                 color: Theme.palette.textSecondary
                 font.pixelSize: Theme.typography.secondaryText
                 wrapMode: Text.WordWrap
@@ -91,15 +113,17 @@ Rectangle {
             objectName: "rejoinButton"
             visible: root.needsRepair
             compact: true
-            variant: LogosButton.Variant.Primary
-            //: Button that asks to bring this installation back into a conversation it is out of sync with
-            text: root.isGroup ? qsTr("Rejoin group") : qsTr("Rejoin chat")
+            enabled: !root.waiting
+            variant: root.waiting ? LogosButton.Variant.Secondary : LogosButton.Variant.Primary
+            //: Button that asks to bring this installation back into a conversation it is out of sync with; "Waiting…" while it is asked
+            text: root.waiting ? qsTr("Waiting…") : root.isGroup ? qsTr("Rejoin group") : qsTr("Rejoin chat")
             radius: Theme.spacing.radiusLarge
             onClicked: root.rejoinRequested()
 
             Binding {
                 target: rejoinButton.labelItem
                 property: "color"
+                when: !root.waiting
                 value: Theme.palette.backgroundBlack
             }
         }

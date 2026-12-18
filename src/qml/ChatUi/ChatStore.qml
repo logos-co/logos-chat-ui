@@ -46,6 +46,8 @@ QtObject {
     readonly property bool currentClosed: backend ? backend.currentStatus === ChatBackend.StatusClosed : false
     // This installation was brought back into the current conversation.
     readonly property bool currentRejoined: backend ? backend.currentRejoined : false
+    // A repair asked for in the current conversation may still be under way.
+    readonly property bool currentRepairing: backend ? backend.currentRepairing : false
     // Only GroupV3 reports when another member received a message.
     readonly property bool currentTracksDelivery: currentProtocol === "GroupV3"
     // This account's own address, empty until the module has initialised, and

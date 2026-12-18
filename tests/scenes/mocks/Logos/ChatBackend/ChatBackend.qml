@@ -49,6 +49,7 @@ QtObject {
     property bool debugDataShown: false
     property int currentStatus: ChatBackend.StatusUnknown
     property bool currentRejoined: false
+    property bool currentRepairing: false
 
     signal sendFailed(string conversationId, string content)
     signal error(string message)

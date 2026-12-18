@@ -10,6 +10,7 @@
 #include "logos_sdk.h"
 
 #include <QCoreApplication>
+#include <QDeadlineTimer>
 #include <QDateTime>
 #include <QDebug>
 #include <QFileInfo>
@@ -26,6 +27,8 @@ namespace {
 // Preview cap; mirrors chat_module's own 160-char truncation so a live preview
 // matches the one a rehydrate reads back from the module.
 constexpr int kPreviewMaxChars = 160;
+// How long the design says a repair can take.
+constexpr qint64 kRepairWaitMs = 6 * 60 * 1000;
 constexpr const char* kDefaultDeliveryPreset = "logos.test";
 // How much of the chat core's account of a run to keep.
 // TODO: expose to the client through the UI in the future.
@@ -227,7 +230,11 @@ ChatBackend::ChatBackend(QObject* parent)
     setDebugDataShown(false);
     setCurrentStatus(ChatBackendSimpleSource::StatusUnknown);
     setCurrentRejoined(false);
+    setCurrentRepairing(false);
     syncCurrentConversationMeta();
+    m_repairWait = new QTimer(this);
+    m_repairWait->setSingleShot(true);
+    connect(m_repairWait, &QTimer::timeout, this, &ChatBackend::refreshConvoStatus);
     connect(this, &ChatBackendSimpleSource::debugDataShownChanged, this, [this](bool shown) {
         if (shown)
             refreshDebugData();
@@ -602,10 +609,12 @@ void ChatBackend::showConversationMessages(const QString& convoId)
 
 void ChatBackend::refreshConvoStatus()
 {
+    m_repairWait->stop();
     const QString convoId = currentConversationId();
     if (convoId.isEmpty() || currentHistoryOnly() || !m_moduleInitialised) {
         setCurrentStatus(ChatBackendSimpleSource::StatusUnknown);
         setCurrentRejoined(false);
+        setCurrentRepairing(false);
         return;
     }
 
@@ -618,6 +627,15 @@ void ChatBackend::refreshConvoStatus()
     const ConvoStatus status = err.ok() ? convoStatusFor(read) : ChatBackendSimpleSource::StatusUnknown;
     setCurrentStatus(status);
     setCurrentRejoined(status != ChatBackendSimpleSource::StatusNeedsRepair && m_rejoined.contains(convoId));
+
+    const auto repair = m_repairs.constFind(convoId);
+    const bool repairing = status == ChatBackendSimpleSource::StatusNeedsRepair && repair != m_repairs.cend()
+        && !repair->hasExpired();
+    if (repairing)
+        m_repairWait->start(static_cast<int>(repair->remainingTime()));
+    else
+        m_repairs.remove(convoId);
+    setCurrentRepairing(repairing);
 }
 
 void ChatBackend::deferToEventLoop(std::function<void()> work)
@@ -720,6 +738,7 @@ void ChatBackend::selectConversation(QString conversationId)
     syncCurrentConversationMeta();
     setCurrentStatus(ChatBackendSimpleSource::StatusUnknown);
     setCurrentRejoined(false);
+    setCurrentRepairing(false);
     m_conversationModel->clearUnread(conversationId);
     showConversationMessages(conversationId);
     // Reset the roster on every switch: a conversation whose roster we can't
@@ -793,7 +812,9 @@ void ChatBackend::repairConversation(QString conversationId)
     }
 
     const LogosResult res = modules().chat_module.repair_conversation(conversationId);
-    if (!res.success)
+    if (res.success)
+        m_repairs.insert(conversationId, QDeadlineTimer(kRepairWaitMs));
+    else
         reportFailure(QStringLiteral("Failed to repair the conversation"), res.getError<QString>());
     if (conversationId == currentConversationId())
         refreshConvoStatus();
@@ -1040,6 +1061,7 @@ void ChatBackend::applyConversationDeleted(const QVariantList& args)
 void ChatBackend::applyConvoStatusChanged(const QVariantList& args)
 {
     const QString convoId = args.value(0).toString();
+    m_repairs.remove(convoId);
     // A new repair makes an earlier rejoin moot.
     if (args.value(1).toString() == QLatin1String("needs_repair"))
         m_rejoined.remove(convoId);
@@ -1054,6 +1076,7 @@ void ChatBackend::applyConversationRejoined(const QVariantList& args)
 {
     const QString convoId = args.value(0).toString();
     m_rejoined.insert(convoId);
+    m_repairs.remove(convoId);
     // The re-add changed the roster too.
     deferToEventLoop([this, convoId] {
         if (convoId != currentConversationId())

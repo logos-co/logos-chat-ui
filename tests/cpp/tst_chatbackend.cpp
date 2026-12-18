@@ -1016,7 +1016,7 @@ static void openGroupNeedingRepair(LogosModules& modules)
 }
 
 // The rejoin button asks the chat module to repair the conversation, which
-// stays out of sync until the module reports otherwise.
+// waits on it until its status changes.
 void TestChatBackend::asksToRepairAConversation()
 {
     LogosModules modules;
@@ -1028,10 +1028,17 @@ void TestChatBackend::asksToRepairAConversation()
     backend.selectConversation(QStringLiteral("group"));
     QCOMPARE(backend.currentStatus(), ChatBackendSimpleSource::StatusNeedsRepair);
 
+    QVERIFY(!backend.currentRepairing());
+
     backend.repairConversation(QStringLiteral("group"));
     QCOMPARE(modules.chat_module.repairsAsked, QStringList({ QStringLiteral("group") }));
     QCOMPARE(backend.currentStatus(), ChatBackendSimpleSource::StatusNeedsRepair);
+    QVERIFY(backend.currentRepairing());
     QVERIFY(!backend.currentRejoined());
+
+    modules.chat_module.emitEvent(QStringLiteral("conversation_status_changed"),
+                                  { QStringLiteral("group"), QStringLiteral("paused") });
+    QTRY_VERIFY_WITH_TIMEOUT(!backend.currentRepairing(), 1000);
 }
 
 // A landed rejoin is noted until dismissed, or until repair is needed again.

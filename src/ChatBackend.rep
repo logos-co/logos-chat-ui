@@ -110,6 +110,10 @@ class ChatBackend
     // This installation was brought back into the current conversation, until
     // dismissRejoined or the next repair needed.
     PROP(bool currentRejoined READONLY)
+    // A repair this installation asked for in the current conversation may
+    // still be under way: until its status changes, it rejoins, or six minutes
+    // pass.
+    PROP(bool currentRepairing READONLY)
 
     SLOT(void createConversation(QString peerAddress))
     SLOT(void createGroupConversation(QString name, QString description))

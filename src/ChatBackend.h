@@ -5,6 +5,8 @@
 #include <QSet>
 #include <QSortFilterProxyModel>
 #include <QString>
+#include <QDeadlineTimer>
+#include <QHash>
 #include <QTimer>
 #include <QVariantList>
 #include <functional>
@@ -94,8 +96,8 @@ private:
     // as backend properties for the QML view to bind — see the .cpp for why the
     // view can't read them off the model directly.
     void syncCurrentConversationMeta();
-    // Reads the current conversation's status into currentStatus and
-    // currentRejoined. A synchronous module read, so never call it from
+    // Reads the current conversation's status into currentStatus,
+    // currentRejoined and currentRepairing. A synchronous module read, so never call it from
     // inside a module event callback without deferToEventLoop.
     void refreshConvoStatus();
     // Loads a conversation's messages into messageModel and marks it loaded.
@@ -145,6 +147,10 @@ private:
     // Conversations rejoined since their note was dismissed or they needed
     // repair again.
     QSet<QString> m_rejoined;
+    // Conversations this installation asked to repair, until the wait ends.
+    QHash<QString, QDeadlineTimer> m_repairs;
+    // Reads the status again when a repair's wait ends.
+    QTimer* m_repairWait = nullptr;
     // Set once the initial snapshot has loaded; gates the reconnect resync in
     // applyDeliveryState so it doesn't fire during initial setup.
     bool m_initialSnapshotDone = false;

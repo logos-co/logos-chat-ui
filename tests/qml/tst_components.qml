@@ -941,6 +941,13 @@ Item {
             compare(rejoinRequestedSpy.count, 1, "the button asks to rejoin");
             compare(button.labelItem.color, Theme.palette.backgroundBlack, "dark text on the accent");
 
+            pane.repairing = true;
+            verify(!button.enabled, "nothing more to ask while it is under way");
+            compare(button.text, "Waiting…");
+            compare(findField(pane, "rejoinTitle").text, "Asked a member to bring you back in");
+            verify(findField(pane, "rejoinSpinner").visible, "a spinner shows it is under way");
+            pane.repairing = false;
+
             pane.needsRepair = false;
             pane.rejoined = true;
             verify(bar.visible, "back in, a note stays over the messages");
