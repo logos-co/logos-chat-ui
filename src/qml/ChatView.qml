@@ -257,10 +257,10 @@ Rectangle {
                         store.sendMessage(root.selectedConversationId, text);
                     }
                     onDetailsRequested: root.detailsShown = !root.detailsShown
-                    fileverseNotice: store.fileverseNotice
-                    onFileverseRequested: store.openInFileverse(root.selectedConversationId, root.selectedDisplayName)
-                    onFileverseJoinRequested: function (joinId, title) {
-                        store.joinFileverseDoc(root.selectedConversationId, joinId, title);
+                    handoffNotice: store.handoffNotice
+                    onOpenInAppRequested: store.openInApp(root.selectedConversationId, root.selectedDisplayName)
+                    onJoinDocRequested: function (joinId, title) {
+                        store.joinDoc(root.selectedConversationId, joinId, title);
                     }
                 }
 

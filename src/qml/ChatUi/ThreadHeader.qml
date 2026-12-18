@@ -29,8 +29,8 @@ Rectangle {
     property bool canGoBack: false
 
     signal detailsToggled
-    // Open this group in Fileverse (test build).
-    signal fileverseRequested
+    // Open this group in an app that adopts group chats (the chat.group.open intent; test build).
+    signal openInAppRequested
     signal backRequested
 
     implicitWidth: 400
@@ -136,11 +136,11 @@ Rectangle {
         trailing: Row {
           spacing: Theme.spacing.small
           LogosButton {
-            objectName: "openInFileverseButton"
+            objectName: "openInAppButton"
             visible: root.isGroup
             implicitHeight: 32
-            text: qsTr("Open in Fileverse")
-            onClicked: root.fileverseRequested()
+            text: qsTr("Open in…")
+            onClicked: root.openInAppRequested()
           }
           ChatIconButton {
             id: detailsButton

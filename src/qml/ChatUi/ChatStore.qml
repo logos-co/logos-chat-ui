@@ -95,15 +95,53 @@ QtObject {
         if (backend)
             backend.selectConversation(conversationId);
     }
-    readonly property string fileverseNotice: backend && backend.fileverseNotice ? backend.fileverseNotice : ""
-    function openInFileverse(conversationId, title) {
-        if (backend && conversationId !== "")
-            backend.openInFileverse(conversationId, title);
+    // Hand a group to another app (test build): the chat.group.open intent. The shell
+    // lists the installed apps that provide it, the user picks one, and that app opens
+    // a document (or whatever it makes of a group) with this chat beside it. Chat
+    // depends on none of them. What the last hand-off is doing, for one line under the
+    // thread header.
+    property string handoffNotice: ""
+    readonly property string chatModuleName: "chat_module_persist"
+    function _handoff(params, done) {
+        if (typeof logos === "undefined" || !logos || typeof logos.request !== "function") {
+            root.handoffNotice = qsTr("This Basecamp can't hand chats to other apps.");
+            return;
+        }
+        logos.request("chat.group.open", params, function (res) {
+            let r = res;
+            if (typeof r === "string") {
+                try { r = JSON.parse(r); } catch (e) { r = null; }
+            }
+            if (r && r.ok) { done(r.data || {}); return; }
+            const e = r ? String(r.error || "failed") : "failed";
+            root.handoffNotice = e === "unavailable" ? qsTr("No installed app can open a group chat yet. Fileverse can: install it in Basecamp, then try again.")
+                : e === "cancelled" ? ""
+                : e === "timeout" ? qsTr("The other app didn't answer in time. Try again.")
+                : qsTr("The other app couldn't open this chat (%1).").arg(e);
+        });
     }
-    function joinFileverseDoc(conversationId, joinId, title) {
-        if (backend && conversationId !== "")
-            backend.joinFileverseDoc(conversationId, joinId, title);
+    function openInApp(conversationId, title) {
+        if (conversationId === "")
+            return;
+        const t = String(title || "").trim() || qsTr("Group notes");
+        root.handoffNotice = qsTr("Choose the app to open this chat in…");
+        _handoff({ convo_id: conversationId, chat_module: root.chatModuleName, title: t }, function (d) {
+            const joinId = String(d.joinId || "");
+            if (joinId !== "")
+                root.sendMessage(conversationId, "Shared document “" + t + "”: chat-doc:" + joinId);
+            root.handoffNotice = joinId !== "" ? qsTr("“%1” is open, with this chat beside it. The others can open it from the message in the chat.").arg(t)
+                                               : qsTr("“%1” is open, with this chat beside it.").arg(t);
+        });
     }
+    function joinDoc(conversationId, joinId, title) {
+        if (conversationId === "" || joinId === "")
+            return;
+        root.handoffNotice = qsTr("Choose the app to open the document in…");
+        _handoff({ convo_id: conversationId, chat_module: root.chatModuleName, title: String(title || ""), join_id: joinId }, function (d) {
+            root.handoffNotice = qsTr("The document is open, with this chat beside it.");
+        });
+    }
+    onCurrentConversationIdChanged: root.handoffNotice = ""
     function sendMessage(conversationId, text) {
         if (backend && conversationId !== "")
             backend.sendMessage(conversationId, text);

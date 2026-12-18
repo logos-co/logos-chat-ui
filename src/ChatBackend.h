@@ -42,8 +42,6 @@ public slots:
     void createGroupConversation(QString name, QString description) override;
     void addGroupMembers(QString conversationId, QStringList peerAddresses) override;
     void sendMessage(QString conversationId, QString content) override;
-    void openInFileverse(QString conversationId, QString title) override;
-    void joinFileverseDoc(QString conversationId, QString joinId, QString title) override;
     void selectConversation(QString conversationId) override;
     void saveMyAccountName(QString name) override;
     // Reloads the current conversation's roster into memberModel. A synchronous
@@ -56,11 +54,6 @@ public slots:
     void refreshDebugData() override;
 
 private:
-    // Fileverse hand-off: calls fileverse_core by name (no generated client;
-    // it is not a dependency, so Chat still runs where Fileverse isn't installed).
-    void callFileverse(const QString& method, const QStringList& args,
-                       std::function<void(bool ok, QVariantMap result, QString error)> done);
-
     void initialiseModule();
     // Opens this run's logs: the chat module names the file it is writing, and
     // its directory is where this view writes beside it, for want of one of its

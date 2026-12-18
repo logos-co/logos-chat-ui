@@ -21,8 +21,6 @@
 #include <QVariantMap>
 #include <utility>
 
-#include "logos_lp_client.h"
-#include <nlohmann/json.hpp>
 
 namespace {
 
@@ -669,95 +667,6 @@ void ChatBackend::sendMessage(QString conversationId, QString content)
     // appends to the model.
 }
 
-// ── Fileverse hand-off (test build) ────────────────────────────────────────
-
-namespace {
-// The chat module the Fileverse team chat must use to read this group: the one
-// this app runs on.
-constexpr const char* kChatModuleName = "chat_module_persist";
-// What marks a join line in a group, followed by the join id.
-const QString kFileverseMark = QStringLiteral("fileverse-doc:");
-}
-
-void ChatBackend::callFileverse(const QString& method, const QStringList& args,
-                                std::function<void(bool, QVariantMap, QString)> done)
-{
-    nlohmann::json jargs = nlohmann::json::array();
-    for (const QString& a : args)
-        jargs.push_back(a.toStdString());
-    // One client per call: the hand-off is rare, and a client kept for the
-    // module's life would outlive a Fileverse that is uninstalled meanwhile.
-    auto client = std::make_shared<logos::LpClient>("fileverse_core", moduleName());
-    QPointer<ChatBackend> self(this);
-    client->invokeAsyncResult(method.toStdString(), jargs,
-        [self, client, done, method](nlohmann::json result, const logos::CallError& err) {
-            bool ok = false;
-            QVariantMap map;
-            QString error;
-            if (!err.code.empty()) {
-                error = QString::fromStdString(err.code + ": " + err.message);
-            } else {
-                nlohmann::json obj = result;
-                if (obj.is_string()) {
-                    auto parsed = nlohmann::json::parse(obj.get<std::string>(), nullptr, false);
-                    if (!parsed.is_discarded()) obj = parsed;
-                }
-                if (obj.is_object()) {
-                    map = QJsonDocument::fromJson(QByteArray::fromStdString(obj.dump())).object().toVariantMap();
-                    ok = map.value(QStringLiteral("ok")).toBool();
-                    if (!ok) error = map.value(QStringLiteral("error")).toString();
-                } else {
-                    error = QStringLiteral("unexpected answer: ") + QString::fromStdString(obj.dump());
-                }
-            }
-            if (!ok && error.isEmpty()) error = QStringLiteral("Fileverse did not say why");
-            QMetaObject::invokeMethod(qApp, [self, done, ok, map, error, method]() {
-                if (!self) return;
-                qInfo().noquote() << "chat_ui: fileverse_core." + method << (ok ? "ok" : "failed: " + error);
-                done(ok, map, error);
-            }, Qt::QueuedConnection);
-        }, 30000);
-}
-
-void ChatBackend::openInFileverse(QString conversationId, QString title)
-{
-    if (conversationId.isEmpty()) return;
-    if (title.trimmed().isEmpty()) title = QStringLiteral("Group notes");
-    setFileverseNotice(QStringLiteral("Creating a Fileverse document for this chat…"));
-    QPointer<ChatBackend> self(this);
-    callFileverse(QStringLiteral("open_chat_doc"),
-                  { conversationId, title, QString::fromLatin1(kChatModuleName) },
-                  [self, conversationId, title](bool ok, QVariantMap result, QString error) {
-        if (!self) return;
-        if (!ok) {
-            self->setFileverseNotice(QStringLiteral("Fileverse couldn't open this chat: ") + error);
-            return;
-        }
-        const QString joinId = result.value(QStringLiteral("joinId")).toString();
-        if (!joinId.isEmpty())
-            self->sendMessage(conversationId,
-                              QStringLiteral("📄 %1 — open in Fileverse: %2%3").arg(title, kFileverseMark, joinId));
-        self->setFileverseNotice(QStringLiteral("“%1” is ready — open Fileverse to see it, with this chat beside it. "
-                                                "The others can open it from the message in the chat.").arg(title));
-    });
-}
-
-void ChatBackend::joinFileverseDoc(QString conversationId, QString joinId, QString title)
-{
-    joinId = joinId.trimmed();
-    if (joinId.startsWith(kFileverseMark)) joinId = joinId.mid(kFileverseMark.size());
-    if (conversationId.isEmpty() || joinId.isEmpty()) return;
-    setFileverseNotice(QStringLiteral("Opening the document in Fileverse…"));
-    QPointer<ChatBackend> self(this);
-    callFileverse(QStringLiteral("join_chat_doc"),
-                  { joinId, conversationId, QString::fromLatin1(kChatModuleName), title },
-                  [self](bool ok, QVariantMap, QString error) {
-        if (!self) return;
-        self->setFileverseNotice(ok ? QStringLiteral("Ready — open Fileverse to see the document, with this chat beside it.")
-                                    : QStringLiteral("Fileverse couldn't open the document: ") + error);
-    });
-}
-
 void ChatBackend::selectConversation(QString conversationId)
 {
     // Re-selecting the conversation on screen is a no-op only once its messages
@@ -766,7 +675,6 @@ void ChatBackend::selectConversation(QString conversationId)
         return;
 
     setLoadedConversationId(QString());
-    setFileverseNotice(QString());
     setCurrentConversationId(conversationId);
     syncCurrentConversationMeta();
     m_conversationModel->clearUnread(conversationId);

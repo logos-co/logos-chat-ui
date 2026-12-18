@@ -54,9 +54,9 @@ Rectangle {
     signal messageSubmitted(string text)
     // Requests the conversation's details; emitted from the header's toggle.
     signal detailsRequested
-    signal fileverseRequested
-    signal fileverseJoinRequested(string joinId, string title)
-    property string fileverseNotice: ""
+    signal openInAppRequested
+    signal joinDocRequested(string joinId, string title)
+    property string handoffNotice: ""
     signal backRequested
 
     // Whether the thread may render its rows.
@@ -154,13 +154,13 @@ Rectangle {
             canGoBack: root.canGoBack
             onDetailsToggled: root.detailsRequested()
             onBackRequested: root.backRequested()
-            onFileverseRequested: root.fileverseRequested()
+            onOpenInAppRequested: root.openInAppRequested()
         }
 
         LogosText {
-            objectName: "fileverseNotice"
-            visible: root.hasConversation && root.fileverseNotice !== ""
-            text: root.fileverseNotice
+            objectName: "handoffNotice"
+            visible: root.hasConversation && root.handoffNotice !== ""
+            text: root.handoffNotice
             wrapMode: Text.Wrap
             color: Theme.palette.textSecondary
             font.pixelSize: Theme.typography.secondaryText
@@ -202,8 +202,8 @@ Rectangle {
                         messageMenu.copyText = text;
                         messageMenu.popup();
                     }
-                    onFileverseJoinRequested: function (joinId, title) {
-                        root.fileverseJoinRequested(joinId, title);
+                    onJoinDocRequested: function (joinId, title) {
+                        root.joinDocRequested(joinId, title);
                     }
                 }
             }

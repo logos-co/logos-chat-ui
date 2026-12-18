@@ -22,17 +22,17 @@ Item {
     required property int avatarRamp
     // Whether the thread is a group; drives the sender label on incoming messages.
     property bool groupContext: false
-    // A Fileverse join line's id (test build), empty for any other message.
-    readonly property string fileverseJoinId: {
-        const i = root.content.indexOf("fileverse-doc:");
-        return i < 0 ? "" : root.content.substring(i + 14).trim().split(/\s/)[0];
-    }
-    // The document's title, from a join line "📄 <title> — open in Fileverse: …".
-    readonly property string fileverseTitle: {
-        const m = root.content.match(/^📄 (.*) — open in Fileverse:/);
+    // A shared-document line's join id (test build), empty for any other message:
+    // "Shared document “<title>”: chat-doc:<id>", or an older "… fileverse-doc:<id>".
+    readonly property string docJoinId: {
+        const m = root.content.match(/(?:chat-doc|fileverse-doc):([0-9A-Za-z]+)/);
         return m ? m[1] : "";
     }
-    signal fileverseJoinRequested(string joinId, string title)
+    readonly property string docTitle: {
+        const m = root.content.match(/^Shared document “(.*)”: chat-doc:/) || root.content.match(/^📄 (.*) — open in Fileverse:/);
+        return m ? m[1] : "";
+    }
+    signal joinDocRequested(string joinId, string title)
     // Neighbour-derived roles: suppress a repeated sender label within a run of
     // messages, and head a new calendar day with a separator above the bubble.
     required property bool sameSenderAsPrevious
@@ -182,11 +182,11 @@ Item {
             }
 
             LogosButton {
-                objectName: "messageOpenInFileverse"
-                visible: root.fileverseJoinId !== ""
+                objectName: "messageOpenDoc"
+                visible: root.docJoinId !== ""
                 implicitHeight: 30
-                text: qsTr("Open in Fileverse")
-                onClicked: root.fileverseJoinRequested(root.fileverseJoinId, root.fileverseTitle)
+                text: qsTr("Open document")
+                onClicked: root.joinDocRequested(root.docJoinId, root.docTitle)
             }
 
             RowLayout {
