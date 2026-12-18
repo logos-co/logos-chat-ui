@@ -193,9 +193,10 @@ ChatBackendSimpleSource::Rejoin rejoinFor(ChatBackendSimpleSource::SyncState syn
         return rejoined ? ChatBackendSimpleSource::RejoinBackIn : ChatBackendSimpleSource::RejoinNone;
     if (request == QLatin1String("waiting"))
         return ChatBackendSimpleSource::RejoinWaiting;
-    if (request == QLatin1String("unanswered"))
-        return ChatBackendSimpleSource::RejoinUnanswered;
-    return noOneToAsk ? ChatBackendSimpleSource::RejoinNoOneToAsk : ChatBackendSimpleSource::RejoinNone;
+    if (noOneToAsk)
+        return ChatBackendSimpleSource::RejoinNoOneToAsk;
+    return request == QLatin1String("unanswered") ? ChatBackendSimpleSource::RejoinUnanswered
+                                                  : ChatBackendSimpleSource::RejoinNone;
 }
 
 } // namespace
@@ -537,7 +538,10 @@ void ChatBackend::rehydrateConversations()
     }
     m_conversationModel->restoreUnreadCounts(unread);
     // The rebuilt list may now know the current conversation's kind/name.
+    const bool wasLiveGroup = currentIsGroup() && !currentHistoryOnly();
     syncCurrentConversationMeta();
+    if (wasLiveGroup != (currentIsGroup() && !currentHistoryOnly()))
+        deferToEventLoop([this] { refreshGroupSync(); });
 }
 
 void ChatBackend::refreshMyAddress()
@@ -737,6 +741,8 @@ void ChatBackend::selectConversation(QString conversationId)
     setLoadedConversationId(QString());
     setCurrentConversationId(conversationId);
     syncCurrentConversationMeta();
+    setCurrentSync(ChatBackendSimpleSource::SyncUnknown);
+    setCurrentRejoin(ChatBackendSimpleSource::RejoinNone);
     m_conversationModel->clearUnread(conversationId);
     showConversationMessages(conversationId);
     // Reset the roster on every switch: a conversation whose roster we can't
@@ -812,6 +818,8 @@ void ChatBackend::rejoinGroup(QString conversationId)
     const LogosResult res = modules().chat_module.rejoin_group(conversationId);
     if (!res.success) {
         reportFailure(QStringLiteral("Failed to rejoin the group"), res.getError<QString>());
+        if (conversationId == currentConversationId())
+            refreshGroupSync();
         return;
     }
     if (res.value.toMap().value(QStringLiteral("outcome")).toString() == QLatin1String("no_one_to_ask"))

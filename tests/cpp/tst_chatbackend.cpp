@@ -1015,7 +1015,7 @@ static void openForkedGroup(LogosModules& modules)
 }
 
 // A forked group shows how its rejoin stands: not asked, nobody to ask,
-// waiting, then unanswered once the wait is over.
+// waiting, unanswered once the wait is over, and nobody to ask once more.
 void TestChatBackend::showsWhereARejoinStands()
 {
     LogosModules modules;
@@ -1040,6 +1040,10 @@ void TestChatBackend::showsWhereARejoinStands()
 
     modules.chat_module.groupSync = { QStringLiteral("forked"), QStringLiteral("unanswered"), 0 };
     QTRY_COMPARE_WITH_TIMEOUT(backend.currentRejoin(), ChatBackendSimpleSource::RejoinUnanswered, 1000);
+
+    modules.chat_module.rejoinOutcome = QStringLiteral("no_one_to_ask");
+    backend.rejoinGroup(QStringLiteral("group"));
+    QCOMPARE(backend.currentRejoin(), ChatBackendSimpleSource::RejoinNoOneToAsk);
 }
 
 // A landed rejoin is noted until dismissed, or until the group forks again.

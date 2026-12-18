@@ -318,7 +318,7 @@ Rectangle {
                                 memberCount: store.memberCount
                                 running: store.running
                                 ready: root.selectionLoaded
-                                catchingUp: root.selectedLagging
+                                membershipPaused: root.selectedLagging || root.selectedForked
                                 onAddMemberRequested: chatPrefs.memberAddExplained ? addMemberDialog.open() : memberAddInfoDialog.open()
                             }
 

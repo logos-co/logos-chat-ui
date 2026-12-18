@@ -1975,9 +1975,9 @@ Item {
             pane.running = false;
             verify(!btn.enabled, "disabled while not running");
             pane.running = true;
-            pane.catchingUp = true;
-            verify(!btn.enabled, "disabled while catching up");
-            pane.catchingUp = false;
+            pane.membershipPaused = true;
+            verify(!btn.enabled, "disabled while the group takes no membership change");
+            pane.membershipPaused = false;
 
             addMemberReqSpy.target = pane;
             addMemberReqSpy.clear();
