@@ -273,7 +273,7 @@ Rectangle {
             // Name the reason the composer is closed: being connected with
             // nothing selected is not the same as having no connection.
             disabledPlaceholder: root.running ? qsTr("Select a conversation to start chatting") : qsTr("Chat not connected")
-            submitEnabled: root.running && root.hasConversation
+            submitEnabled: root.running && root.hasConversation && !root.closed
             onSubmitted: function (text) {
                 // From wherever the user had scrolled to: at the newest end, the
                 // list keeps the sent message in view when it lands.

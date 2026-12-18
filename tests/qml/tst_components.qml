@@ -981,6 +981,7 @@ Item {
             verify(!notice.visible, "an open conversation has no notice");
             pane.closed = true;
             verify(!composer.visible, "an ended one has no composer");
+            verify(!composer.submitEnabled, "nor can a hidden one send");
             verify(notice.visible, "and the notice says why");
         }
 

@@ -39,6 +39,8 @@ Rectangle {
     readonly property bool selectedPaused: !root.optimisticSelection && store.currentPaused
     readonly property bool selectedNeedsRepair: !root.optimisticSelection && store.currentNeedsRepair
     readonly property bool selectedClosed: !root.optimisticSelection && store.currentClosed
+    // The loaded group takes no membership change now.
+    readonly property bool membershipPaused: root.selectedPaused || root.selectedNeedsRepair || root.selectedClosed
     readonly property string selectedRejoin: root.optimisticSelection ? "" : store.currentRejoin
     // Whether the models hold the selected conversation's data.
     readonly property bool selectionLoaded: store.loadedConversationId === root.selectedConversationId
@@ -320,7 +322,7 @@ Rectangle {
                                 memberCount: store.memberCount
                                 running: store.running
                                 ready: root.selectionLoaded
-                                membershipPaused: root.selectedPaused || root.selectedNeedsRepair || root.selectedClosed
+                                membershipPaused: root.membershipPaused
                                 onAddMemberRequested: chatPrefs.memberAddExplained ? addMemberDialog.open() : memberAddInfoDialog.open()
                             }
 
@@ -418,7 +420,8 @@ Rectangle {
     AddMemberDialog {
         id: addMemberDialog
         onAddressesEntered: function (addresses) {
-            store.addMembers(root.selectedConversationId, addresses);
+            if (!root.membershipPaused)
+                store.addMembers(root.selectedConversationId, addresses);
         }
     }
 
@@ -427,8 +430,14 @@ Rectangle {
         onConfirmed: function (dontShowAgain) {
             if (dontShowAgain)
                 chatPrefs.memberAddExplained = true;
-            addMemberDialog.open();
+            if (!root.membershipPaused)
+                addMemberDialog.open();
         }
+    }
+
+    onMembershipPausedChanged: if (root.membershipPaused) {
+        addMemberDialog.close();
+        memberAddInfoDialog.close();
     }
 
     // Persisted UI preferences.
