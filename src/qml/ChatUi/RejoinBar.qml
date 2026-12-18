@@ -106,6 +106,7 @@ Rectangle {
         }
 
         LogosButton {
+            id: rejoinButton
             objectName: "rejoinButton"
             visible: root.forked
             compact: true
@@ -115,6 +116,13 @@ Rectangle {
             text: root.waiting ? qsTr("Waiting…") : qsTr("Rejoin group")
             radius: Theme.spacing.radiusLarge
             onClicked: root.rejoinRequested()
+
+            Binding {
+                target: rejoinButton.labelItem
+                property: "color"
+                when: !root.waiting
+                value: Theme.palette.backgroundBlack
+            }
         }
 
         LogosIconButton {

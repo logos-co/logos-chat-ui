@@ -935,6 +935,7 @@ Item {
             rejoinRequestedSpy.clear();
             button.clicked();
             compare(rejoinRequestedSpy.count, 1, "the button asks to rejoin");
+            compare(button.labelItem.color, Theme.palette.backgroundBlack, "dark text on the accent");
 
             pane.rejoin = "waiting";
             verify(!button.enabled, "nothing more to ask while a member may answer");
