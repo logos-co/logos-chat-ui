@@ -259,14 +259,18 @@ tools' **Logs** tab lists both, one writer at a time, beside the **Errors** tab
 with every failure the run reported. The icon that opens them counts the
 failures nobody has looked at yet.
 
+The **Delivery** tab shows what the delivery node reports about sending and
+receiving: whether each is available, the reason it is not, and the budget of
+the current rate-limit epoch.
+
 Each writer's files are `<stem>_<stamp>.log` for the file being written and
 `<stem>_<stamp>.NNN.log` for a rotation of it, ten runs kept. A list is grouped
 by the stem of the file its own writer announced, so `chat_ui`'s runs and
 `chat_module`'s never pick up each other's.
 
-Delivery has no tab of its own yet: `delivery_module` writes to stderr and the
+The Logs tab's Delivery page has no files yet: `delivery_module` writes to stderr and the
 node embedded in it to stdout, both wherever the process was started from. The
-tab is there and says so.
+page is there and says so.
 
 ## Requirements
 
@@ -282,6 +286,7 @@ tab is there and says so.
 | [`logos-chat-module`](https://github.com/logos-co/logos-chat-module) | Chat backend module |
 | [`logos-delivery-module`](https://github.com/logos-co/logos-delivery-module) | Transport (Waku) — runtime dependency, pinned through `chat_module` |
 | `rln_module`, which brings `rln_lez_module` and `membership_allocation_client_module` | RLN, a required dependency of `delivery_module`, bundled with it into the standalone app |
+| [`logos-intents-module`](https://github.com/logos-co/logos-intents-module) | Opens the app that provides `rln.membership.ensure` when rate limiting stops sending. The host brings it, and Chat runs without it. |
 
 ## Related Repositories
 

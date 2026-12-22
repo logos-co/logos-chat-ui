@@ -16,6 +16,9 @@ LogosDialog {
     // Emitted with the trimmed address when the user confirms a non-empty entry.
     signal addressEntered(string address)
 
+    // Whether what is entered can be submitted now; it is kept either way.
+    property bool canSubmit: true
+
     title: qsTr("New DM")
     modal: true
     focus: true
@@ -37,7 +40,7 @@ LogosDialog {
             implicitHeight: 36
             //: Button that confirms creating the new conversation
             text: qsTr("Create")
-            enabled: addressField.text.trim() !== ""
+            enabled: root.canSubmit && addressField.text.trim() !== ""
             onClicked: d.accept()
         }
     ]
@@ -85,7 +88,7 @@ LogosDialog {
         // input, so neither Return nor Create can submit a blank address.
         function accept() {
             const address = addressField.text.trim();
-            if (address === "")
+            if (!root.canSubmit || address === "")
                 return;
             root.addressEntered(address);
             addressField.clear();

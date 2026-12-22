@@ -99,6 +99,11 @@ QtObject {
         }
     }
 
+    // An icon on an error's tinted surface, where the error colour itself is
+    // too dark to read.
+    // TODO(upstream: logos-design-system): a soft error token.
+    readonly property color errorSoft: "#ff7a86"
+
     // Ink for what sits on an avatar's light gradient, where the theme's text
     // colours have no contrast.
     // TODO(upstream: logos-design-system): an on-accent text token.

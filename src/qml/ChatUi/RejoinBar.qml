@@ -20,6 +20,8 @@ Rectangle {
     property bool rejoined: false
     // Asked to be brought back in, and may still be.
     property bool repairing: false
+    // Whether this installation can send now, which asking to rejoin needs.
+    property bool canSend: true
 
     signal rejoinRequested
     signal dismissed
@@ -100,6 +102,8 @@ Rectangle {
                         return qsTr("Messages sent while you were out of sync may be missing.");
                     if (root.waiting)
                         return qsTr("This can take up to 6 minutes.");
+                    if (!root.canSend)
+                        return qsTr("You can rejoin once you can send messages.");
                     return qsTr("You and some members can't see each other's messages.");
                 }
                 color: Theme.palette.textSecondary
@@ -113,7 +117,7 @@ Rectangle {
             objectName: "rejoinButton"
             visible: root.needsRepair
             compact: true
-            enabled: !root.waiting
+            enabled: !root.waiting && root.canSend
             variant: root.waiting ? LogosButton.Variant.Secondary : LogosButton.Variant.Primary
             //: Button that asks to bring this installation back into a conversation it is out of sync with; "Waiting…" while it is asked
             text: root.waiting ? qsTr("Waiting…") : root.isGroup ? qsTr("Rejoin group") : qsTr("Rejoin chat")
@@ -123,7 +127,7 @@ Rectangle {
             Binding {
                 target: rejoinButton.labelItem
                 property: "color"
-                when: !root.waiting
+                when: rejoinButton.enabled
                 value: Theme.palette.backgroundBlack
             }
         }

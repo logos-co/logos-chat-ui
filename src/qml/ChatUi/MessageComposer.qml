@@ -17,6 +17,10 @@ Rectangle {
     // External gate (connectivity, a selected conversation, ...). The button is
     // additionally disabled while the trimmed text is empty.
     property bool submitEnabled: true
+    // Whether what is typed can be sent now. While it cannot, the field still
+    // takes text.
+    property bool canSend: true
+    readonly property bool hasDraft: field.text.trim() !== ""
     property alias text: field.text
 
     signal submitted(string text)
@@ -48,7 +52,7 @@ Rectangle {
         // neither Enter nor the button can submit blank input.
         function submit() {
             const value = field.text.trim();
-            if (value === "" || !root.submitEnabled)
+            if (value === "" || !root.submitEnabled || !root.canSend)
                 return;
             root.submitted(value);
             field.text = "";
@@ -112,7 +116,7 @@ Rectangle {
             iconSize: 18
             iconSource: Qt.resolvedUrl("icons/send.png")
             iconColor: Theme.palette.backgroundBlack
-            enabled: root.submitEnabled && field.text.trim() !== ""
+            enabled: root.submitEnabled && root.canSend && root.hasDraft
             Accessible.role: Accessible.Button
             Accessible.name: qsTr("Send")
             onClicked: d.submit()

@@ -1,4 +1,6 @@
 #include <QCoreApplication>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -6,6 +8,7 @@
 #include "ChatBackend.h"
 #include "ConversationListModel.h"
 #include "Identity.h"
+#include "TimeFormat.h"
 #include "logos_sdk.h"
 
 // What the generated provider does on load: the modules, then the context,
@@ -67,9 +70,20 @@ private slots:
     void asksToRepairAConversation();
     void notesARejoinUntilDismissedOrNeededAgain();
     void readsADirectConversationsStatus();
+    void reportsWhetherItCanSend();
+    void saysWhenSendingResumes();
+    void readsTheBudgetAgainOnlyWhileShown();
+    void opensTheRateLimitManager();
+    void showsWhatBecameOfTheManagerRequest_data();
+    void showsWhatBecameOfTheManagerRequest();
+    void clearsAFailedManagerRequestWithItsReason();
+    void dropsTheManagerRequestOnceItCanSend();
 
 private:
     QTemporaryDir m_logs;
+    // An online backend with delivery's rate limit known and sending off for
+    // want of an action.
+    void loadNeedingAction(ChatBackend& backend, LogosModules& modules) const;
     // A chat module whose run log lands in this test's own directory.
     void place(LogosModules& modules) const;
 };
@@ -1085,6 +1099,197 @@ void TestChatBackend::readsADirectConversationsStatus()
     load(backend, modules);
     backend.selectConversation(QStringLiteral("direct"));
     QCOMPARE(backend.currentStatus(), ChatBackendSimpleSource::StatusPaused);
+}
+
+void TestChatBackend::loadNeedingAction(ChatBackend& backend, LogosModules& modules) const
+{
+    place(modules);
+    modules.chat_module.deliveryState = QStringLiteral("online");
+    modules.delivery_module.rlnState = {{QStringLiteral("registryId"), QStringLiteral("logos:testnet:ab")},
+                                        {QStringLiteral("rlnIdentifier"), QStringLiteral("cd")}};
+    load(backend, modules);
+    modules.chat_module.reportSending(QStringLiteral("rate_limit_action_required"));
+}
+
+// What the module reports, from its status on load and from its events after.
+void TestChatBackend::reportsWhetherItCanSend()
+{
+    LogosModules modules;
+    place(modules);
+    modules.chat_module.deliveryState = QStringLiteral("online");
+    modules.chat_module.send = {{QStringLiteral("available"), false},
+                                {QStringLiteral("reason"), QStringLiteral("no_peers")}};
+
+    ChatBackend backend;
+    load(backend, modules);
+    QCOMPARE(backend.sending(), modules.chat_module.send);
+    QCOMPARE(modules.delivery_module.rlnStateReads, 0);
+
+    modules.chat_module.reportSending(QString());
+    QCOMPARE(backend.sending().value(QStringLiteral("available")).toBool(), true);
+    QCOMPARE(backend.receiving().value(QStringLiteral("available")).toBool(), true);
+}
+
+// A reset time shows while it is ahead, and only for a spent budget.
+void TestChatBackend::saysWhenSendingResumes()
+{
+    LogosModules modules;
+    place(modules);
+    modules.chat_module.deliveryState = QStringLiteral("online");
+    ChatBackend backend;
+    load(backend, modules);
+
+    const QString exhausted = QStringLiteral("rate_limit_exhausted");
+    const auto resetting = [](qint64 inSeconds) {
+        return QVariantMap{{QStringLiteral("resetsAt"), QDateTime::currentSecsSinceEpoch() + inSeconds}};
+    };
+    const QVariantMap later = resetting(600);
+    modules.chat_module.reportSending(exhausted, later);
+    QCOMPARE(backend.sendingResumesAt(),
+             TimeFormat::shortTime(QDateTime::fromSecsSinceEpoch(later.value(QStringLiteral("resetsAt")).toLongLong())));
+
+    modules.chat_module.reportSending(exhausted, resetting(-5));
+    QCOMPARE(backend.sendingResumesAt(), QString());
+    modules.chat_module.reportSending(exhausted);
+    QCOMPARE(backend.sendingResumesAt(), QString());
+    modules.chat_module.reportSending(QStringLiteral("rate_limit_pending"), later);
+    QCOMPARE(backend.sendingResumesAt(), QString());
+
+    modules.chat_module.reportSending(exhausted, resetting(2));
+    QVERIFY(!backend.sendingResumesAt().isEmpty());
+    QTRY_COMPARE_WITH_TIMEOUT(backend.sendingResumesAt(), QString(), 4000);
+}
+
+void TestChatBackend::readsTheBudgetAgainOnlyWhileShown()
+{
+    LogosModules modules;
+    place(modules);
+    modules.chat_module.deliveryState = QStringLiteral("online");
+    ChatBackend backend;
+    load(backend, modules);
+    QCOMPARE(modules.chat_module.statusReads, 0);
+
+    modules.chat_module.send = {{QStringLiteral("available"), true}};
+    backend.setDeliveryShown(true);
+    QCOMPARE(modules.chat_module.statusReads, 1);
+    QCOMPARE(backend.sending(), modules.chat_module.send);
+    QTRY_COMPARE_WITH_TIMEOUT(modules.chat_module.statusReads, 2, 7000);
+
+    const auto polling = [&backend] {
+        const auto timers = backend.findChildren<QTimer*>();
+        return std::any_of(timers.begin(), timers.end(),
+                           [](QTimer* timer) { return timer->isActive() && timer->interval() == 5000; });
+    };
+    QVERIFY(polling());
+    backend.setDeliveryShown(false);
+    QVERIFY(!polling());
+}
+
+// The request names the rate limit delivery runs on, and one is open at a time.
+void TestChatBackend::opensTheRateLimitManager()
+{
+    LogosModules modules;
+    place(modules);
+    modules.chat_module.deliveryState = QStringLiteral("online");
+    ChatBackend backend;
+    load(backend, modules);
+
+    modules.chat_module.reportSending(QStringLiteral("rate_limit_pending"));
+    QVERIFY(!backend.rateLimitManagerReady());
+    backend.openRateLimitManager();
+    QVERIFY(modules.intents.requests.isEmpty());
+
+    // Asked again until delivery knows it.
+    modules.delivery_module.rlnState = {{QStringLiteral("registryId"), QStringLiteral("logos:testnet:ab")},
+                                        {QStringLiteral("rlnIdentifier"), QStringLiteral("cd")}};
+    modules.chat_module.reportSending(QStringLiteral("rate_limit_action_required"));
+    QVERIFY(backend.rateLimitManagerReady());
+
+    backend.openRateLimitManager();
+    backend.openRateLimitManager();
+    QCOMPARE(modules.intents.requests.size(), 1);
+    QCOMPARE(modules.intents.requests.first().first, QStringLiteral("rln.membership.ensure"));
+    const QJsonObject params = QJsonDocument::fromJson(modules.intents.requests.first().second.toUtf8()).object();
+    QCOMPARE(params.value(QStringLiteral("registry_id")).toString(), QStringLiteral("logos:testnet:ab"));
+    QCOMPARE(params.value(QStringLiteral("rln_identifier")).toString(), QStringLiteral("cd"));
+    QCOMPARE(backend.rateLimitManagerRequest(), ChatBackendSimpleSource::ManagerWaiting);
+}
+
+void TestChatBackend::showsWhatBecameOfTheManagerRequest_data()
+{
+    QTest::addColumn<QString>("result");
+    QTest::addColumn<int>("shown");
+    const auto failed = [](const char* error) {
+        return QStringLiteral(R"({"ok":false,"error":"%1"})").arg(QLatin1String(error));
+    };
+    QTest::newRow("finished") << QStringLiteral(R"({"ok":true,"data":{"state":"pending"},"error":""})")
+                              << int(ChatBackendSimpleSource::ManagerIdle);
+    QTest::newRow("cancelled") << failed("cancelled") << int(ChatBackendSimpleSource::ManagerIdle);
+    QTest::newRow("unavailable") << failed("unavailable") << int(ChatBackendSimpleSource::ManagerNotOpened);
+    QTest::newRow("failed") << failed("failed") << int(ChatBackendSimpleSource::ManagerNotAnswered);
+    QTest::newRow("timeout") << failed("timeout") << int(ChatBackendSimpleSource::ManagerNotAnswered);
+}
+
+void TestChatBackend::showsWhatBecameOfTheManagerRequest()
+{
+    QFETCH(QString, result);
+    QFETCH(int, shown);
+    LogosModules modules;
+    ChatBackend backend;
+    loadNeedingAction(backend, modules);
+    backend.openRateLimitManager();
+
+    // Someone else's request.
+    modules.intents.settle(QStringLiteral("other"), result);
+    QCoreApplication::processEvents();
+    QCOMPARE(backend.rateLimitManagerRequest(), ChatBackendSimpleSource::ManagerWaiting);
+
+    modules.intents.settle(QStringLiteral("h1"), result);
+    QTRY_COMPARE_WITH_TIMEOUT(int(backend.rateLimitManagerRequest()), shown, 1000);
+    const QPair<QString, QString> read{QStringLiteral("h1"), QStringLiteral("r1")};
+    QCOMPARE(modules.intents.resultReads.last(), read);
+    QCOMPARE(backend.sending().value(QStringLiteral("available")).toBool(), false);
+}
+
+// A request that got nowhere is noted until the next one or another reason.
+void TestChatBackend::clearsAFailedManagerRequestWithItsReason()
+{
+    LogosModules modules;
+    ChatBackend backend;
+    loadNeedingAction(backend, modules);
+
+    modules.intents.requestError = "object_unavailable";
+    backend.openRateLimitManager();
+    QCOMPARE(backend.rateLimitManagerRequest(), ChatBackendSimpleSource::ManagerNotOpened);
+
+    modules.intents.requestError.clear();
+    modules.intents.ticket = QStringLiteral(R"({"ok":false,"error":"not_declared"})");
+    backend.openRateLimitManager();
+    QCOMPARE(backend.rateLimitManagerRequest(), ChatBackendSimpleSource::ManagerNotOpened);
+
+    modules.chat_module.reportSending(QStringLiteral("rate_limit_action_required"));
+    QCOMPARE(backend.rateLimitManagerRequest(), ChatBackendSimpleSource::ManagerNotOpened);
+    modules.chat_module.reportSending(QStringLiteral("rate_limit_pending"));
+    QCOMPARE(backend.rateLimitManagerRequest(), ChatBackendSimpleSource::ManagerIdle);
+}
+
+// Another reason leaves an open request open; being able to send ends it, and
+// its late answer changes nothing.
+void TestChatBackend::dropsTheManagerRequestOnceItCanSend()
+{
+    LogosModules modules;
+    ChatBackend backend;
+    loadNeedingAction(backend, modules);
+    backend.openRateLimitManager();
+
+    modules.chat_module.reportSending(QStringLiteral("rate_limit_pending"));
+    QCOMPARE(backend.rateLimitManagerRequest(), ChatBackendSimpleSource::ManagerWaiting);
+    modules.chat_module.reportSending(QString());
+    QCOMPARE(backend.rateLimitManagerRequest(), ChatBackendSimpleSource::ManagerIdle);
+
+    modules.intents.settle(QStringLiteral("h1"), QStringLiteral(R"({"ok":false,"error":"failed"})"));
+    QCoreApplication::processEvents();
+    QCOMPARE(backend.rateLimitManagerRequest(), ChatBackendSimpleSource::ManagerIdle);
 }
 
 QTEST_MAIN(TestChatBackend)

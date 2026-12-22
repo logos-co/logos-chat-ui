@@ -20,6 +20,9 @@ LogosDialog {
     // yet, when the user confirms at least one.
     signal addressesEntered(list<string> addresses)
 
+    // Whether what is entered can be submitted now; it is kept either way.
+    property bool canSubmit: true
+
     title: qsTr("Add members")
     modal: true
     focus: true
@@ -42,7 +45,7 @@ LogosDialog {
             implicitHeight: 36
             //: Button that invites every listed address into the group
             text: d.invitees.length > 1 ? qsTr("Add %1 members").arg(d.invitees.length) : qsTr("Add")
-            enabled: d.invitees.length > 0
+            enabled: root.canSubmit && d.invitees.length > 0
             onClicked: d.accept()
         }
     ]
@@ -168,7 +171,7 @@ LogosDialog {
 
         // Emit the invitees, start over, and close. No-op with no one to invite.
         function accept() {
-            if (invitees.length === 0)
+            if (!root.canSubmit || invitees.length === 0)
                 return;
             root.addressesEntered(invitees);
             listed = [];

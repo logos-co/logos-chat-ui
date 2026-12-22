@@ -57,6 +57,7 @@ public slots:
     void refreshDebugData() override;
     void repairConversation(QString conversationId) override;
     void dismissRejoined(QString conversationId) override;
+    void openRateLimitManager() override;
 
 private:
     void initialiseModule();
@@ -116,6 +117,7 @@ private:
     // Event handlers. Each receives the event's positional argument list, in
     // the order declared in chat_module.lidl.
     void applyDeliveryState(const QString& state, const QString& detail, bool adopted);
+    void applyAvailability(const QVariantMap& send, const QVariantMap& receive);
     void applyMessageReceived(const QVariantList& args);
     void applyMessageSent(const QVariantList& args);
     void applyMessageDelivered(const QVariantList& args);
@@ -128,6 +130,21 @@ private:
     // Re-reads the debug data after an event in `convoId`, while it is shown
     // and on screen.
     void refreshDebugDataAfter(const QString& convoId);
+
+    // Reads the chat module's status, for the availability in it.
+    void refreshAvailability();
+    // Keeps sendingResumesAt true to `sending` as time passes.
+    void updateSendingResumesAt();
+    // Reads from delivery which registry and application its rate limit is for,
+    // unless it is known already.
+    void readRateLimitScope();
+    // Starts waiting for the answer to a request for the rate limit manager,
+    // from the ticket intents_module gave for it.
+    void followManagerRequest(const QString& ticket);
+    // Reads the result of the open request, if it has one yet.
+    void readManagerResult();
+    // Drops the open request, if any, and shows `outcome` in its place.
+    void setManagerOutcome(ManagerRequest outcome);
 
     // Every model names people from this one table.
     NameBook* m_names;
@@ -160,6 +177,21 @@ private:
     // runs are grouped by, and they share one directory.
     QString m_moduleLogPath;
     QString m_viewLogPath;
+
+    // Ends sendingResumesAt at the time it names.
+    QTimer* m_resumeTimer = nullptr;
+    QTimer* m_availabilityPoll = nullptr;
+
+    // The rate limit delivery runs on, as its rlnState names it.
+    QString m_rateLimitRegistry;
+    QString m_rateLimitApplication;
+    // Counts requests for the manager, so an answer to one that ended is
+    // dropped.
+    quint64 m_managerRequests = 0;
+    // The open request, as intents_module names it and lets its result be read.
+    QString m_managerHandle;
+    QString m_managerReceipt;
+    bool m_managerSubscribed = false;
 
     QTimer* m_healthProbe = nullptr;
     // Consecutive unanswered probes. Reset by any answer, so what it counts is a

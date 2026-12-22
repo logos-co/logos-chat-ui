@@ -7,8 +7,8 @@ import Logos.Theme
 import Logos.Controls
 import Logos.Layouts
 
-// The developer tools: the run's failures and log files, beside what the open
-// conversation reports about itself for debugging. State lays that report out
+// The developer tools: the run's failures, log files and what delivery reports
+// about sending and receiving, beside what the open conversation reports about itself for debugging. State lays that report out
 // and Raw shows it whole, so a key the chat core adds shows up with no change
 // here. Set the properties and read the signals; standalone.
 Rectangle {
@@ -19,6 +19,11 @@ Rectangle {
     property var runs: []
     property string logDir: ""
 
+    // What delivery reports, as DeliveryStateView takes it.
+    property string connection: ""
+    property var sending: ({})
+    property var receiving: ({})
+
     // The open conversation's name, empty when none is open.
     property string conversationName: ""
     // Whether it is from a previous session, which leaves no group to ask.
@@ -27,10 +32,10 @@ Rectangle {
     // `members`, `counts`, `json` and `readAt`. Empty until read.
     property var debugData: ({})
 
-    // 0 Errors, 1 Logs, 2 State, 3 Raw.
+    // 0 Errors, 1 Logs, 2 Delivery, 3 State, 4 Raw.
     property alias currentTab: tabs.currentIndex
     // Whether the tab on show is about the open conversation rather than the run.
-    readonly property bool conversationTab: tabs.currentIndex >= 2
+    readonly property bool conversationTab: tabs.currentIndex >= 3
 
     readonly property bool debugDataRead: (root.debugData.readAt ?? "") !== ""
     readonly property var members: root.debugData.members ?? []
@@ -114,7 +119,7 @@ Rectangle {
                     id: tabs
                     objectName: "devtoolsTabBar"
                     Layout.fillWidth: true
-                    Layout.maximumWidth: 340
+                    Layout.maximumWidth: 425
 
                     LogosTabButton {
                         text: qsTr("Errors")
@@ -122,6 +127,10 @@ Rectangle {
                     LogosTabButton {
                         //: Tab holding the run's log files
                         text: qsTr("Logs")
+                    }
+                    LogosTabButton {
+                        //: Tab listing what message delivery reports about sending and receiving
+                        text: qsTr("Delivery")
                     }
                     LogosTabButton {
                         //: Tab laying out the open conversation's debug data
@@ -198,6 +207,12 @@ Rectangle {
                 runs: root.runs
                 logDir: root.logDir
                 page: Math.min(tabs.currentIndex, 1)
+            }
+
+            DeliveryStateView {
+                connection: root.connection
+                sending: root.sending
+                receiving: root.receiving
             }
 
             // ── State ─────────────────────────────────────────────────

@@ -98,6 +98,7 @@ Rectangle {
     ChatStore {
         id: store
         debugDataShown: root.devtoolsOpen && devToolsPanel.conversationTab
+        deliveryShown: root.devtoolsOpen && devToolsPanel.currentTab === 2
     }
 
     Shortcut {
@@ -137,6 +138,20 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: Theme.spacing.medium
         spacing: Theme.spacing.medium
+
+        AvailabilityNotice {
+            objectName: "availabilityNotice"
+            Layout.fillWidth: true
+            running: store.running
+            sending: store.sending
+            receiving: store.receiving
+            resumesAt: store.sendingResumesAt
+            managerReady: store.managerReady
+            managerWaiting: store.managerWaiting
+            managerNotOpened: store.managerNotOpened
+            managerNotAnswered: store.managerNotAnswered
+            onManagerRequested: store.openRateLimitManager()
+        }
 
         // Closing the notice replaces this binding, so the close lasts for this
         // run and is not remembered: a later run on a node Chat did not start
@@ -179,6 +194,7 @@ Rectangle {
                         conversationModel: store.conversationModel
                         currentConversationId: root.selectedConversationId
                         running: store.running
+                        canSend: store.canSend
                         onConversationSelected: function (conversation) {
                             root.pendingSelection = conversation;
                             root.openConversation();
@@ -256,6 +272,7 @@ Rectangle {
                     hasConversation: root.selectedConversationId !== ""
                     hasConversations: conversationsPane.count > 0
                     running: store.running
+                    canSend: store.canSend
                     ready: root.selectionLoaded
                     historyOnly: root.selectedHistoryOnly
                     tracksDelivery: store.currentTracksDelivery
@@ -323,6 +340,7 @@ Rectangle {
                                 memberModel: store.memberModel
                                 memberCount: store.memberCount
                                 running: store.running
+                                canSend: store.canSend
                                 ready: root.selectionLoaded
                                 membershipPaused: root.membershipPaused
                                 onAddMemberRequested: chatPrefs.memberAddExplained ? addMemberDialog.open() : memberAddInfoDialog.open()
@@ -385,6 +403,9 @@ Rectangle {
             errors: store.errors
             runs: store.logRuns
             logDir: store.logDir
+            connection: store.statusLabel
+            sending: store.sending
+            receiving: store.receiving
             conversationName: root.selectedConversationId !== "" ? root.selectedDisplayName : ""
             historyOnly: root.selectedHistoryOnly
             debugData: store.debugData
@@ -407,6 +428,7 @@ Rectangle {
 
     NewConversationDialog {
         id: newConvDialog
+        canSubmit: store.canSend
         onAddressEntered: function (address) {
             store.createConversation(address);
         }
@@ -414,6 +436,7 @@ Rectangle {
 
     NewGroupDialog {
         id: newGroupDialog
+        canSubmit: store.canSend
         onGroupDetailsEntered: function (name, description) {
             store.createGroup(name, description);
         }
@@ -421,6 +444,7 @@ Rectangle {
 
     AddMemberDialog {
         id: addMemberDialog
+        canSubmit: store.canSend
         onAddressesEntered: function (addresses) {
             if (!root.membershipPaused)
                 store.addMembers(root.selectedConversationId, addresses);

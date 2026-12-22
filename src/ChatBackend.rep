@@ -24,7 +24,36 @@ class ChatBackend
         StatusClosed = 4
     }
 
+    // What became of the last openRateLimitManager. Its answer changes nothing
+    // here: `sending` says when this installation can send again.
+    ENUM ManagerRequest {
+        ManagerIdle = 0,
+        // Asked for, and not answered yet.
+        ManagerWaiting = 1,
+        // Nothing opened: no such app, or it is not allowed to.
+        ManagerNotOpened = 2,
+        // It opened, but failed or never answered.
+        ManagerNotAnswered = 3
+    }
+
     PROP(ChatStatus chatStatus READONLY)
+    // Whether this installation can send now, and why not, as the chat module
+    // reports it: `available`, and, when known, `reason`, `detail` (for logs
+    // and developer tools only) and `budget` with `limit`, `remaining` and
+    // `resetsAt` (Unix seconds). Empty until delivery reports it.
+    PROP(QVariantMap sending READONLY)
+    // The same for receiving, with no `budget`.
+    PROP(QVariantMap receiving READONLY)
+    // When a spent budget is renewed, as a clock time. Empty while it is not
+    // spent, and when that time is unknown or past.
+    PROP(QString sendingResumesAt READONLY)
+    // Setting it reads `sending` and `receiving`, and reads them again every
+    // few seconds while it stays set: a message sent only lowers the budget,
+    // which raises no event.
+    PROP(bool deliveryShown READWRITE)
+    // openRateLimitManager knows which rate limit to open it for.
+    PROP(bool rateLimitManagerReady READONLY)
+    PROP(ManagerRequest rateLimitManagerRequest READONLY)
     // True when delivery was already running a node the chat module's current
     // process did not start, so it keeps the settings it was started with.
     // Settled by the time chatStatus reaches Online.
@@ -134,6 +163,10 @@ class ChatBackend
     SLOT(void repairConversation(QString conversationId))
     // Clears the back-in note of a conversation this installation rejoined.
     SLOT(void dismissRejoined(QString conversationId))
+
+    // Asks for the app that manages the rate limit. Call it from a click: the
+    // host opens an app for no other request.
+    SLOT(void openRateLimitManager())
 
     // A message the module refused, so the composer can offer the text back.
     SIGNAL(sendFailed(QString conversationId, QString content))

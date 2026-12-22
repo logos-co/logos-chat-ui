@@ -31,4 +31,6 @@ AddMemberDialog 1.0 AddMemberDialog.qml
 SessionLogsView 1.0 SessionLogsView.qml
 DevToolsPanel 1.0 DevToolsPanel.qml
 DeliveryNotice 1.0 DeliveryNotice.qml
+AvailabilityNotice 1.0 AvailabilityNotice.qml
+DeliveryStateView 1.0 DeliveryStateView.qml
 UnknownNetworkDialog 1.0 UnknownNetworkDialog.qml

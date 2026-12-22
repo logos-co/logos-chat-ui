@@ -4,9 +4,11 @@
 #include "MemberListModel.h"
 #include "Identity.h"
 #include "ProcessLog.h"
+#include "TimeFormat.h"
 
 // Generated umbrella: LogosModules (behind modules()) from
-// metadata.json#dependencies — the Qt-typed chat_module wrapper.
+// metadata.json — the Qt-typed chat_module and delivery_module wrappers, and
+// the intents contract bound to intents_module.
 #include "logos_sdk.h"
 
 #include <QCoreApplication>
@@ -51,6 +53,21 @@ constexpr int kHealthTimeoutMs = 2000;
 // Probes that must go unanswered before the module is called gone. One is a
 // hiccup; the announcement is not worth being wrong about.
 constexpr int kHealthMissesBeforeGone = 2;
+
+// How often sending and receiving are read again while the developer tools show
+// them.
+constexpr int kAvailabilityIntervalMs = 5000;
+
+constexpr int kDeliveryTimeoutMs = 5000;
+constexpr int kIntentsTimeoutMs = 10000;
+constexpr const char* kIntentsModule = "intents_module";
+constexpr const char* kRateLimitIntent = "rln.membership.ensure";
+constexpr const char* kRateLimitReasonPrefix = "rate_limit_";
+
+QJsonObject parseObject(const QString& json)
+{
+    return QJsonDocument::fromJson(json.toUtf8()).object();
+}
 
 QDateTime msToDateTime(qint64 ms)
 {
@@ -235,6 +252,26 @@ ChatBackend::ChatBackend(QObject* parent)
     m_repairWait = new QTimer(this);
     m_repairWait->setSingleShot(true);
     connect(m_repairWait, &QTimer::timeout, this, &ChatBackend::refreshConvoStatus);
+    setSending({});
+    setReceiving({});
+    setSendingResumesAt(QString());
+    setDeliveryShown(false);
+    setRateLimitManagerReady(false);
+    setRateLimitManagerRequest(ChatBackendSimpleSource::ManagerIdle);
+    m_resumeTimer = new QTimer(this);
+    m_resumeTimer->setSingleShot(true);
+    connect(m_resumeTimer, &QTimer::timeout, this, &ChatBackend::updateSendingResumesAt);
+    m_availabilityPoll = new QTimer(this);
+    m_availabilityPoll->setInterval(kAvailabilityIntervalMs);
+    connect(m_availabilityPoll, &QTimer::timeout, this, &ChatBackend::refreshAvailability);
+    connect(this, &ChatBackendSimpleSource::deliveryShownChanged, this, [this](bool shown) {
+        if (!shown) {
+            m_availabilityPoll->stop();
+            return;
+        }
+        refreshAvailability();
+        m_availabilityPoll->start();
+    });
     connect(this, &ChatBackendSimpleSource::debugDataShownChanged, this, [this](bool shown) {
         if (shown)
             refreshDebugData();
@@ -318,6 +355,7 @@ void ChatBackend::initialiseModule()
     // Seed delivery state from the snapshot in case delivery_state_changed
     // fired during init(), before subscribeToEvents() registered the listener.
     const ChatModule::Status status = modules().chat_module.status();
+    applyAvailability(status.send, status.receive);
     applyDeliveryState(status.delivery_state, status.detail, status.delivery_adopted);
 
     startHealthProbe();
@@ -356,6 +394,7 @@ void ChatBackend::onHealthAnswer(bool answered, bool unreachable)
         if (gone) {
             deferToEventLoop([this] {
                 const ChatModule::Status status = modules().chat_module.status();
+                applyAvailability(status.send, status.receive);
                 applyDeliveryState(status.delivery_state, status.detail, status.delivery_adopted);
             });
         }
@@ -443,6 +482,8 @@ void ChatBackend::subscribeToEvents()
     chat.on(QStringLiteral("conversation_rejoined"),
             [this](const QVariantList& a) { applyConversationRejoined(a); });
     chat.on(QStringLiteral("delivery_state_changed"), [this](const QVariantList& a) {
+        // Before the status, so a view reacting to Online reads both.
+        applyAvailability(a.value(3).toMap(), a.value(4).toMap());
         applyDeliveryState(a.value(0).toString(), a.value(1).toString(), a.value(2).toBool());
     });
     chat.on(QStringLiteral("display_name_changed"), [this](const QVariantList& a) {
@@ -913,6 +954,163 @@ void ChatBackend::applyDeliveryState(const QString& state, const QString& detail
             refreshConvoStatus();
         });
     }
+}
+
+void ChatBackend::applyAvailability(const QVariantMap& send, const QVariantMap& receive)
+{
+    const auto reasonOf = [](const QVariantMap& state) {
+        return state.value(QStringLiteral("reason")).toString();
+    };
+    const bool reasonChanged = reasonOf(sending()) != reasonOf(send);
+    setSending(send);
+    setReceiving(receive);
+    updateSendingResumesAt();
+
+    const auto request = rateLimitManagerRequest();
+    if (send.value(QStringLiteral("available")).toBool()
+        || (reasonChanged && request != ChatBackendSimpleSource::ManagerWaiting))
+        setManagerOutcome(ChatBackendSimpleSource::ManagerIdle);
+    if (reasonOf(send).startsWith(QLatin1String(kRateLimitReasonPrefix)))
+        readRateLimitScope();
+}
+
+void ChatBackend::updateSendingResumesAt()
+{
+    m_resumeTimer->stop();
+    const QVariant resetsAt =
+        sending().value(QStringLiteral("budget")).toMap().value(QStringLiteral("resetsAt"));
+    const QDateTime when = QDateTime::fromSecsSinceEpoch(resetsAt.toLongLong());
+    const qint64 wait = QDateTime::currentDateTime().msecsTo(when);
+    const bool spent = sending().value(QStringLiteral("reason")).toString()
+        == QLatin1String("rate_limit_exhausted");
+    if (!spent || !resetsAt.isValid() || wait <= 0) {
+        setSendingResumesAt(QString());
+        return;
+    }
+    setSendingResumesAt(TimeFormat::shortTime(when));
+    m_resumeTimer->start(std::chrono::milliseconds(wait));
+}
+
+void ChatBackend::refreshAvailability()
+{
+    if (!m_moduleInitialised)
+        return;
+    QPointer<ChatBackend> self(this);
+    modules().chat_module.statusAsyncResult(
+        [self](const logos::AsyncResult<ChatModule::Status>& answer) {
+            if (self && answer.ok())
+                self->applyAvailability(answer.value.send, answer.value.receive);
+        }, Timeout(kDeliveryTimeoutMs));
+}
+
+void ChatBackend::readRateLimitScope()
+{
+    if (rateLimitManagerReady())
+        return;
+    QPointer<ChatBackend> self(this);
+    modules().delivery_module.rlnStateAsyncResult(
+        [self](const logos::AsyncResult<LogosResult>& answer) {
+            if (!self || !answer.ok() || !answer.value.success)
+                return;
+            const QVariantMap state = answer.value.value.toMap();
+            self->m_rateLimitRegistry = state.value(QStringLiteral("registryId")).toString();
+            self->m_rateLimitApplication = state.value(QStringLiteral("rlnIdentifier")).toString();
+            self->setRateLimitManagerReady(!self->m_rateLimitRegistry.isEmpty());
+        }, Timeout(kDeliveryTimeoutMs));
+}
+
+void ChatBackend::openRateLimitManager()
+{
+    if (!rateLimitManagerReady() || !isContextReady()
+        || rateLimitManagerRequest() == ChatBackendSimpleSource::ManagerWaiting)
+        return;
+
+    auto intents = modules().bind_intents(QString::fromLatin1(kIntentsModule));
+    if (!m_managerSubscribed) {
+        m_managerSubscribed = true;
+        QPointer<ChatBackend> self(this);
+        // Deferred, as every module call from inside an event callback is.
+        intents.onSettled([self](const QString& handle) {
+            if (self && !handle.isEmpty() && handle == self->m_managerHandle)
+                self->deferToEventLoop([self] { self->readManagerResult(); });
+        });
+    }
+
+    setManagerOutcome(ChatBackendSimpleSource::ManagerWaiting);
+    const QJsonObject params{
+        {QStringLiteral("registry_id"), m_rateLimitRegistry},
+        {QStringLiteral("rln_identifier"), m_rateLimitApplication},
+        {QStringLiteral("reason"), tr("Chat wants to send messages")},
+    };
+    QPointer<ChatBackend> self(this);
+    const quint64 request = m_managerRequests;
+    intents.requestAsyncResult(
+        QString::fromLatin1(kRateLimitIntent),
+        QString::fromUtf8(QJsonDocument(params).toJson(QJsonDocument::Compact)),
+        [self, request](const logos::AsyncResult<QString>& answer) {
+            if (!self || request != self->m_managerRequests)
+                return;
+            if (answer.ok()) {
+                self->followManagerRequest(answer.value);
+                return;
+            }
+            qWarning() << "chat_ui: could not ask for the rate limit manager:"
+                       << QString::fromStdString(answer.error.message);
+            self->setManagerOutcome(ChatBackendSimpleSource::ManagerNotOpened);
+        }, Timeout(kIntentsTimeoutMs));
+}
+
+void ChatBackend::followManagerRequest(const QString& ticket)
+{
+    const QJsonObject reply = parseObject(ticket);
+    if (!reply.value(QStringLiteral("ok")).toBool()) {
+        qWarning() << "chat_ui: the request for the rate limit manager was refused:"
+                   << reply.value(QStringLiteral("error")).toString();
+        setManagerOutcome(ChatBackendSimpleSource::ManagerNotOpened);
+        return;
+    }
+    m_managerHandle = reply.value(QStringLiteral("handle")).toString();
+    m_managerReceipt = reply.value(QStringLiteral("receipt")).toString();
+    // It may have settled before its handle was known here.
+    readManagerResult();
+}
+
+void ChatBackend::readManagerResult()
+{
+    if (m_managerHandle.isEmpty())
+        return;
+    QPointer<ChatBackend> self(this);
+    const quint64 request = m_managerRequests;
+    modules().bind_intents(QString::fromLatin1(kIntentsModule)).resultAsyncResult(
+        m_managerHandle, m_managerReceipt,
+        [self, request](const logos::AsyncResult<QString>& answer) {
+            if (!self || request != self->m_managerRequests)
+                return;
+            const QJsonObject reply = parseObject(answer.value);
+            if (reply.value(QStringLiteral("state")).toString() == QLatin1String("pending"))
+                return;
+            const QJsonObject result = reply.value(QStringLiteral("result")).toObject();
+            const QString error = result.value(QStringLiteral("error")).toString();
+            if (result.value(QStringLiteral("ok")).toBool() || error == QLatin1String("cancelled")) {
+                self->setManagerOutcome(ChatBackendSimpleSource::ManagerIdle);
+                return;
+            }
+            qWarning() << "chat_ui: the rate limit manager did not finish:" << answer.value;
+            static const QStringList notOpened{QStringLiteral("unavailable"),
+                                               QStringLiteral("not_declared"),
+                                               QStringLiteral("bad_request")};
+            self->setManagerOutcome(notOpened.contains(error)
+                                        ? ChatBackendSimpleSource::ManagerNotOpened
+                                        : ChatBackendSimpleSource::ManagerNotAnswered);
+        }, Timeout(kIntentsTimeoutMs));
+}
+
+void ChatBackend::setManagerOutcome(ManagerRequest outcome)
+{
+    ++m_managerRequests;
+    m_managerHandle.clear();
+    m_managerReceipt.clear();
+    setRateLimitManagerRequest(outcome);
 }
 
 void ChatBackend::applyMessageReceived(const QVariantList& args)

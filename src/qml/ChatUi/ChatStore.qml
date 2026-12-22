@@ -20,6 +20,23 @@ QtObject {
     // Delivery's node runs, online or offline, so the actions work.
     readonly property bool running: online || (backend ? backend.chatStatus === ChatBackend.Offline : false)
     readonly property bool hasError: backend ? backend.chatStatus === ChatBackend.Error : false
+    // Whether this installation can send and receive, and why not; empty until
+    // delivery reports it, which stands in no one's way.
+    readonly property var sending: backend ? backend.sending : ({})
+    readonly property var receiving: backend ? backend.receiving : ({})
+    readonly property bool canSend: running && sending.available !== false
+    // When a spent message limit is renewed, as a clock time; empty while
+    // unknown.
+    readonly property string sendingResumesAt: backend ? backend.sendingResumesAt : ""
+    // The app that manages the rate limit: whether it can be asked for, and
+    // what became of the last request.
+    readonly property bool managerReady: backend ? backend.rateLimitManagerReady : false
+    readonly property bool managerWaiting: backend ? backend.rateLimitManagerRequest === ChatBackend.ManagerWaiting : false
+    readonly property bool managerNotOpened: backend ? backend.rateLimitManagerRequest === ChatBackend.ManagerNotOpened : false
+    readonly property bool managerNotAnswered: backend ? backend.rateLimitManagerRequest === ChatBackend.ManagerNotAnswered : false
+    // Keeps `sending` and `receiving` current while the developer tools show
+    // them.
+    property bool deliveryShown: false
     // The delivery node: whether it was already running when Chat opened, and
     // the network Chat asks for when it starts the node itself.
     readonly property bool deliveryAdopted: backend ? backend.deliveryAdopted : false
@@ -127,6 +144,10 @@ QtObject {
         if (backend && conversationId !== "")
             backend.dismissRejoined(conversationId);
     }
+    function openRateLimitManager() {
+        if (backend)
+            backend.openRateLimitManager();
+    }
     function saveMyAccountName(name) {
         if (backend)
             backend.saveMyAccountName(name);
@@ -144,6 +165,13 @@ QtObject {
         target: root.backend
         property: "debugDataShown"
         value: root.debugDataShown
+        when: root.backend !== null
+    }
+
+    property Binding _deliveryShown: Binding {
+        target: root.backend
+        property: "deliveryShown"
+        value: root.deliveryShown
         when: root.backend !== null
     }
 
