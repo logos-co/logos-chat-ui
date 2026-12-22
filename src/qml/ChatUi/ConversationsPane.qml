@@ -15,8 +15,10 @@ Rectangle {
 
     required property var conversationModel
     required property string currentConversationId
-    // Delivery's node runs, online or offline; enables New chat.
+    // Delivery's node runs, online or offline.
     required property bool running
+    // Whether this installation can send now; enables New chat.
+    property bool canSend: root.running
 
     // Carries the selected row's own data, so a view can render the selection
     // before the backend has switched to it.
@@ -64,7 +66,7 @@ Rectangle {
             trailingIcon.source: Qt.resolvedUrl("icons/caret-down.png")
             trailingIcon.size: 14
             trailingIcon.color: Theme.palette.backgroundBlack
-            enabled: root.running
+            enabled: root.canSend
             onClicked: newMenu.popup(0, newButton.height + Theme.spacing.tiny)
             Layout.fillWidth: true
             Layout.preferredHeight: 40
@@ -157,7 +159,14 @@ Rectangle {
                 anchors.centerIn: parent
                 width: parent.width - 2 * Theme.spacing.medium
                 visible: convList.count === 0
-                text: root.running ? qsTr("No conversations yet. Use New chat to start one, or share your address so someone can reach you.") : qsTr("Waiting for connection...")
+                objectName: "conversationsEmptyState"
+                text: {
+                    if (!root.running)
+                        return qsTr("Waiting for connection...");
+                    if (!root.canSend)
+                        return qsTr("No conversations yet. Share your address so someone can reach you. You can start your own chats once you can send messages.");
+                    return qsTr("No conversations yet. Use New chat to start one, or share your address so someone can reach you.");
+                }
             }
         }
     }

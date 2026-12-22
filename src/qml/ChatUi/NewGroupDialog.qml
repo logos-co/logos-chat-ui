@@ -23,6 +23,9 @@ LogosDialog {
     readonly property int nameLimit: 64
     readonly property int descriptionLimit: 280
 
+    // Whether what is entered can be submitted now; it is kept either way.
+    property bool canSubmit: true
+
     title: qsTr("New Group")
     modal: true
     focus: true
@@ -45,7 +48,7 @@ LogosDialog {
             implicitHeight: 36
             //: Button that confirms creating the new group
             text: qsTr("Create")
-            enabled: nameField.text.trim() !== "" && nameField.text.length <= root.nameLimit && descriptionField.text.length <= root.descriptionLimit
+            enabled: root.canSubmit && nameField.text.trim() !== "" && nameField.text.length <= root.nameLimit && descriptionField.text.length <= root.descriptionLimit
             onClicked: d.accept()
         }
     ]
@@ -138,7 +141,7 @@ LogosDialog {
         // input.
         function accept() {
             const name = nameField.text.trim();
-            if (name === "" || nameField.text.length > root.nameLimit || descriptionField.text.length > root.descriptionLimit)
+            if (!root.canSubmit || name === "" || nameField.text.length > root.nameLimit || descriptionField.text.length > root.descriptionLimit)
                 return;
             root.groupDetailsEntered(name, descriptionField.text.trim());
             nameField.text = "";

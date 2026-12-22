@@ -141,7 +141,7 @@ Item {
             b.currentAvatarRamp = 3;
             b.memberCount = 3;
             b.selectConversation("c2");
-            shot.findChild(view, "devtoolsTabBar").currentIndex = 2;
+            shot.findChild(view, "devtoolsTabBar").currentIndex = 3;
             view.toggleDevtools();
         }
     }

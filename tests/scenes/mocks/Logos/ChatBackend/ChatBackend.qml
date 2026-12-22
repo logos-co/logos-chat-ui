@@ -19,8 +19,20 @@ QtObject {
         StatusNeedsRepair,
         StatusClosed
     }
+    enum ManagerRequest {
+        ManagerIdle,
+        ManagerWaiting,
+        ManagerNotOpened,
+        ManagerNotAnswered
+    }
 
     property int chatStatus: ChatBackend.Stopped
+    property var sending: ({})
+    property var receiving: ({})
+    property string sendingResumesAt: ""
+    property bool deliveryShown: false
+    property bool rateLimitManagerReady: false
+    property int rateLimitManagerRequest: ChatBackend.ManagerIdle
     property bool deliveryAdopted: false
     property string deliveryPreset: "logos.test"
     property string myAddress: ""
@@ -74,6 +86,8 @@ QtObject {
     function refreshSessionLogs() {
     }
     function refreshDebugData() {
+    }
+    function openRateLimitManager() {
     }
     function repairConversation(conversationId: string) {
     }

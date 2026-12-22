@@ -11,11 +11,16 @@
     # which chat_module's release builder predates. The two talk over IPC like
     # any two separately built modules.
     logos-module-builder.url = "github:logos-co/logos-module-builder";
-    # Pinned to master for the conversation status and repair API until it is released.
-    chat_module.url = "github:logos-co/logos-chat-module/0e93ae02ff2708ca0165f7a230bb68ddbe5a4935";
+    # Pinned to a branch for the send and receive availability until it is released.
+    chat_module.url = "github:logos-co/logos-chat-module/feat/send-receive-availability";
     # Follow chat_module's delivery pin, so both build against the same
     # delivery module.
     logos-delivery-module.follows = "chat_module/logos-delivery-module";
+    # Only its contract file is used: the host runs intents_module.
+    logos-intents-module = {
+      url = "github:logos-co/logos-intents-module";
+      inputs.logos-module-builder.follows = "logos-module-builder";
+    };
     # The design system the scenes and the QML checks run on, since the
     # builder no longer carries one: the one the view is laid out for. On an
     # older one (Basecamp 0.4.0's) the view still loads, with its cards touching.

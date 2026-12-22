@@ -36,6 +36,9 @@ Rectangle {
     property bool hasConversations: true
     // Delivery's node runs, online or offline; enables the composer.
     required property bool running
+    // Whether this installation can send now. While it cannot, the composer
+    // keeps a draft.
+    property bool canSend: root.running
     // Whether the message model already holds this conversation's messages. It
     // does not for as long as a selection is being loaded, and the rows standing
     // in the model meanwhile are the ones left behind by the previous
@@ -241,7 +244,15 @@ Rectangle {
                 anchors.centerIn: parent
                 width: parent.width - 2 * Theme.spacing.large
                 visible: threadList.count === 0 && (!root.hasConversation || (root.threadReady && !settleTimer.running))
-                text: root.hasConversation ? qsTr("No messages yet") : root.hasConversations ? qsTr("Select a conversation to start chatting") : qsTr("No conversations yet. Use New chat in the sidebar to start one.")
+                text: {
+                    if (root.hasConversation)
+                        return qsTr("No messages yet");
+                    if (root.hasConversations)
+                        return qsTr("Select a conversation to start chatting");
+                    if (root.running && !root.canSend)
+                        return qsTr("No conversations yet.");
+                    return qsTr("No conversations yet. Use New chat in the sidebar to start one.");
+                }
             }
 
             RejoinBar {
@@ -257,9 +268,24 @@ Rectangle {
                 isGroup: root.currentIsGroup
                 rejoined: root.rejoined
                 repairing: root.repairing
+                canSend: root.canSend
                 onRejoinRequested: root.rejoinRequested()
                 onDismissed: root.rejoinDismissed()
             }
+        }
+
+        LogosText {
+            objectName: "draftHint"
+            visible: composer.visible && composer.submitEnabled && !root.canSend && composer.hasDraft
+            Layout.fillWidth: true
+            // In line with the text in the composer's pill.
+            Layout.leftMargin: Theme.spacing.xlarge + Theme.spacing.large
+            Layout.rightMargin: Theme.spacing.xlarge
+            Layout.topMargin: Theme.spacing.medium
+            text: qsTr("Your draft is kept here until you can send.")
+            color: Theme.palette.textSecondary
+            font.pixelSize: Theme.typography.secondaryText
+            wrapMode: Text.WordWrap
         }
 
         MessageComposer {
@@ -277,6 +303,7 @@ Rectangle {
             // nothing selected is not the same as having no connection.
             disabledPlaceholder: root.running ? qsTr("Select a conversation to start chatting") : qsTr("Chat not connected")
             submitEnabled: root.running && root.hasConversation && !root.closed
+            canSend: root.canSend
             onSubmitted: function (text) {
                 // From wherever the user had scrolled to: at the newest end, the
                 // list keeps the sent message in view when it lands.

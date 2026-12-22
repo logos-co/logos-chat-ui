@@ -397,6 +397,10 @@ Item {
         NewConversationDialog {}
     }
     Component {
+        id: availabilityNoticeC
+        AvailabilityNotice {}
+    }
+    Component {
         id: deliveryNoticeC
         DeliveryNotice {}
     }
@@ -507,6 +511,10 @@ Item {
     SignalSpy {
         id: addMemberReqSpy
         signalName: "addMemberRequested"
+    }
+    SignalSpy {
+        id: managerRequestedSpy
+        signalName: "managerRequested"
     }
     SignalSpy {
         id: rejoinRequestedSpy
@@ -2195,7 +2203,7 @@ Item {
                     json: "{\n  \"epoch_fingerprint\": \"a2434d2747f3f5c1a2434d2747f3f5c1\"\n}\n"
                 }
             });
-            panel.currentTab = 3;
+            panel.currentTab = 4;
             waitForRendering(panel);
             const json = findField(panel, "debugJson");
             const copy = findField(panel, "copyJsonButton");
@@ -2212,7 +2220,7 @@ Item {
                 width: 1000,
                 conversationName: "A group whose name is far too long to sit beside the tabs whole"
             });
-            panel.currentTab = 2;
+            panel.currentTab = 3;
             waitForRendering(panel);
             const name = findField(panel, "debugConversationName");
             verify(name.width <= 240, "the name at most 240 px, not " + name.width);
@@ -2229,11 +2237,11 @@ Item {
             const refresh = findField(panel, "debugRefreshButton");
             verify(name && readAt && refresh, "the header's fields must be reachable");
 
-            for (const tab of [0, 1]) {
+            for (const tab of [0, 1, 2]) {
                 panel.currentTab = tab;
                 verify(!name.visible && !readAt.visible && !refresh.visible, "tab " + tab + " is about the run");
             }
-            for (const tab of [2, 3]) {
+            for (const tab of [3, 4]) {
                 panel.currentTab = tab;
                 verify(name.visible && readAt.visible && refresh.visible, "tab " + tab + " is about the conversation");
             }
@@ -2245,7 +2253,7 @@ Item {
         // member with this account's marked.
         function test_devToolsPanelListsEveryMember() {
             const panel = createTemporaryObject(devToolsPanelC, testRoot);
-            panel.currentTab = 2;
+            panel.currentTab = 3;
             waitForRendering(panel);
 
             compare(findField(panel, "debugEpoch").text, "4");
@@ -2264,7 +2272,7 @@ Item {
         // table, and Raw offers nothing to copy.
         function test_devToolsPanelSaysWhyItShowsNothing() {
             const panel = createTemporaryObject(devToolsPanelC, testRoot);
-            panel.currentTab = 2;
+            panel.currentTab = 3;
             const empty = findField(panel, "stateEmpty");
             const copy = findField(panel, "copyJsonButton");
             const refresh = findField(panel, "debugRefreshButton");
@@ -2289,16 +2297,290 @@ Item {
                 readAt: "12:41:07"
             };
             compare(empty.text, "This conversation reports no group state.");
-            panel.currentTab = 3;
+            panel.currentTab = 4;
             verify(copy.visible, "Raw still offers what it reported");
             panel.debugData = {};
             verify(!copy.visible, "and nothing to copy before a read");
         }
 
+        // Delivery lists every value it was given under its own name, with a
+        // dash for the rest.
+        function test_devToolsPanelListsWhatDeliveryReports() {
+            const panel = createTemporaryObject(devToolsPanelC, testRoot, {
+                width: 1000,
+                connection: "Online",
+                sending: {
+                    available: false,
+                    reason: "rate_limit_exhausted",
+                    detail: "budget used",
+                    budget: {
+                        limit: 100,
+                        remaining: 0,
+                        resetsAt: 1798036200
+                    }
+                },
+                receiving: {
+                    available: true
+                }
+            });
+            panel.currentTab = 2;
+            const shown = name => findField(panel, name).text;
+            compare(shown("connection"), "Online");
+            compare(shown("sending.available"), "false");
+            compare(shown("sending.reason"), "rate_limit_exhausted");
+            compare(shown("sending.detail"), "budget used");
+            compare(shown("budget.limit"), "100");
+            compare(shown("budget.remaining"), "0", "zero is a value");
+            compare(shown("budget.resetsAt"), "2026-12-23T14:30:00Z");
+            compare(shown("receiving.available"), "true");
+            compare(shown("receiving.reason"), "–");
+
+            panel.sending = {};
+            compare(shown("sending.available"), "–");
+            compare(shown("budget.resetsAt"), "–");
+        }
+
+        // Each reason has its own words, and only rate limiting offers its
+        // manager.
+        function test_availabilityNoticeSaysWhy_data() {
+            const off = reason => ({
+                        available: false,
+                        reason: reason
+                    });
+            const on = {
+                available: true
+            };
+            return [
+                {
+                    tag: "pending",
+                    sending: off("rate_limit_pending"),
+                    receiving: on,
+                    title: "Getting ready to send messages",
+                    detail: "This can take a while.",
+                    button: true
+                },
+                {
+                    tag: "action required",
+                    sending: off("rate_limit_action_required"),
+                    receiving: on,
+                    title: "Action needed to send messages",
+                    detail: "Open the rate limit manager to continue.",
+                    button: true
+                },
+                {
+                    tag: "exhausted",
+                    sending: off("rate_limit_exhausted"),
+                    receiving: on,
+                    resumesAt: "14:30",
+                    title: "Message limit reached",
+                    detail: "Sending resumes at 14:30.",
+                    button: true
+                },
+                {
+                    tag: "exhausted, no reset time",
+                    sending: off("rate_limit_exhausted"),
+                    receiving: on,
+                    title: "Message limit reached",
+                    detail: "Sending resumes automatically.",
+                    button: true
+                },
+                {
+                    tag: "failed",
+                    sending: off("rate_limit_failed"),
+                    receiving: on,
+                    title: "Can't send messages",
+                    detail: "Something went wrong with rate limiting.",
+                    button: true
+                },
+                {
+                    tag: "failed, not receiving",
+                    sending: off("rate_limit_failed"),
+                    receiving: off("rate_limit_failed"),
+                    title: "Can't send or receive messages",
+                    detail: "Something went wrong with rate limiting.",
+                    button: true
+                },
+                {
+                    tag: "other",
+                    sending: off("disk_full"),
+                    receiving: on,
+                    title: "Can't send messages",
+                    detail: "Something went wrong.",
+                    button: false
+                },
+                {
+                    tag: "other, not receiving",
+                    sending: off("disk_full"),
+                    receiving: off("disk_full"),
+                    title: "Can't send or receive messages",
+                    detail: "Something went wrong.",
+                    button: false
+                },
+                {
+                    tag: "receiving only",
+                    sending: on,
+                    receiving: off("disk_full"),
+                    title: "Can't receive messages",
+                    detail: "You can still send messages.",
+                    button: false
+                },
+                {
+                    tag: "offline",
+                    sending: off("no_peers"),
+                    receiving: off("no_peers"),
+                    title: "You're offline",
+                    detail: "You can't send or receive messages.",
+                    button: false
+                }
+            ];
+        }
+
+        function test_availabilityNoticeSaysWhy(data) {
+            const notice = createTemporaryObject(availabilityNoticeC, testRoot, {
+                sending: data.sending,
+                receiving: data.receiving,
+                resumesAt: data.resumesAt ?? ""
+            });
+            verify(notice.visible);
+            compare(findField(notice, "availabilityTitle").text, data.title);
+            compare(findField(notice, "availabilityDetail").text, data.detail);
+            compare(findField(notice, "openRateLimitManagerButton").visible, data.button);
+            verify(!findField(notice, "availabilityDismissButton").visible, "it cannot be closed");
+        }
+
+        // Nothing to say before delivery reports or while its node is down;
+        // once sending works again, that until closed.
+        function test_availabilityNoticeComesAndGoes() {
+            const notice = createTemporaryObject(availabilityNoticeC, testRoot);
+            verify(!notice.visible, "nothing reported, nothing said");
+            notice.sending = {
+                available: true
+            };
+            verify(!notice.visible, "sending works, as it did before");
+
+            notice.running = false;
+            notice.sending = {
+                available: false,
+                reason: "no_peers"
+            };
+            verify(!notice.visible, "not while the node is starting");
+            notice.running = true;
+            verify(notice.visible);
+
+            notice.sending = {
+                available: true
+            };
+            compare(findField(notice, "availabilityTitle").text, "You can send messages again");
+            findField(notice, "availabilityDismissButton").clicked();
+            verify(!notice.visible, "closed for good");
+        }
+
+        // The request for the manager shows on the button and the second line,
+        // and the title stays the reason.
+        function test_availabilityNoticeFollowsTheRequest() {
+            const notice = createTemporaryObject(availabilityNoticeC, testRoot, {
+                sending: {
+                    available: false,
+                    reason: "rate_limit_action_required"
+                }
+            });
+            const button = findField(notice, "openRateLimitManagerButton");
+            const detail = findField(notice, "availabilityDetail");
+            verify(!button.enabled, "nothing to open it for yet");
+            notice.managerReady = true;
+            verify(button.enabled);
+            managerRequestedSpy.target = notice;
+            managerRequestedSpy.clear();
+            button.clicked();
+            compare(managerRequestedSpy.count, 1);
+
+            notice.managerWaiting = true;
+            verify(!button.enabled, "asked once at a time");
+            compare(button.text, "Waiting…");
+            compare(detail.text, "Continue in the rate limit manager.");
+
+            notice.managerWaiting = false;
+            notice.managerNotOpened = true;
+            verify(button.enabled, "to try again");
+            compare(detail.text, "Couldn't open the rate limit manager. Check that it's installed and allowed.");
+            compare(detail.color, Theme.palette.warning);
+
+            notice.managerNotOpened = false;
+            notice.managerNotAnswered = true;
+            compare(detail.text, "The rate limit manager didn't respond. Try again.");
+            compare(findField(notice, "availabilityTitle").text, "Action needed to send messages");
+        }
+
+        // While nothing can be sent the composer takes a draft and says it is
+        // kept, and neither Enter nor the button sends it.
+        function test_threadPaneKeepsADraftWhileSendingIsOff() {
+            const pane = createTemporaryObject(messageThreadPaneC, testRoot, {
+                width: 400,
+                height: 300,
+                canSend: false
+            });
+            const composer = findField(pane, "composer");
+            const button = findField(pane, "sendButton");
+            const hint = findField(pane, "draftHint");
+            verify(!hint.visible, "no draft, no hint");
+            composer.takeFocus();
+            keyClick(Qt.Key_H);
+            compare(composer.text, "h", "the field takes text");
+            verify(hint.visible);
+            verify(!button.enabled);
+            keyClick(Qt.Key_Return);
+            compare(composer.text, "h", "Enter sends nothing");
+
+            pane.canSend = true;
+            verify(!hint.visible);
+            verify(button.enabled, "the draft can go");
+        }
+
+        // Without sending, no conversation starts, grows or is rejoined, and
+        // each place says so.
+        function test_panesWhileSendingIsOff() {
+            const list = createTemporaryObject(conversationsPaneC, testRoot, {
+                conversationModel: emptyMessagesMock,
+                canSend: false
+            });
+            verify(!findField(list, "newMenuButton").enabled);
+            compare(findField(list, "conversationsEmptyState").text, "No conversations yet. Share your address so someone can reach you. You can start your own chats once you can send messages.");
+
+            const members = createTemporaryObject(membersPaneC, testRoot, {
+                canSend: false
+            });
+            verify(!findField(members, "addMemberButton").enabled);
+
+            const pane = createTemporaryObject(messageThreadPaneC, testRoot, {
+                currentIsGroup: true,
+                needsRepair: true,
+                canSend: false
+            });
+            verify(!findField(pane, "rejoinButton").enabled);
+            compare(findField(pane, "rejoinDetail").text, "You can rejoin once you can send messages.");
+        }
+
+        // A dialog open when sending stops keeps what was typed, and submits
+        // nothing until sending is back.
+        function test_dialogKeepsItsInputWhileSendingIsOff() {
+            const dialog = createTemporaryObject(newConvDialogC, testRoot);
+            dialog.open();
+            tryCompare(dialog, "opened", true);
+            const field = findField(dialog.contentItem, "convAddressField");
+            field.text = "0xabc";
+            dialog.canSubmit = false;
+            keyClick(Qt.Key_Return);
+            verify(dialog.opened, "Return submits nothing");
+            compare(field.text, "0xabc");
+            dialog.canSubmit = true;
+            keyClick(Qt.Key_Return);
+            tryCompare(dialog, "opened", false);
+        }
+
         // The panel asks for a read and for closing; ChatView owns both.
         function test_devToolsPanelAsksToRefreshAndClose() {
             const panel = createTemporaryObject(devToolsPanelC, testRoot);
-            panel.currentTab = 3;
+            panel.currentTab = 4;
             waitForRendering(panel);
             refreshRequestedSpy.target = panel;
             refreshRequestedSpy.clear();

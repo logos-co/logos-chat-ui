@@ -11,9 +11,13 @@
   "view": "qml/ChatView.qml",
   "icon": "src/icons/messages-square.png",
   "dependencies": [
-    { "name": "chat_module", "version": ">=0.4.0" },
-    { "name": "delivery_module", "version": ">=0.4.0" }
+    { "name": "chat_module", "version": ">=0.4.1" },
+    { "name": "delivery_module", "version": ">=0.5.0" }
   ],
+  "interface_dependencies": [
+    { "name": "intents", "file": "contracts/intents.lidl", "input": "logos-intents-module" }
+  ],
+  "uses": [ { "intent": "rln.membership.ensure" } ],
   "codegen": {
     "rep": "src/ChatBackend.rep",
     "backend_class": "ChatBackend",

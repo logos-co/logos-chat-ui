@@ -129,7 +129,7 @@ test("narrow width: its details and roster are a page over the thread", async (a
 
 test("narrow width: the developer tools fit a phone", async (app) => {
   await evalOn(app, "root.devtoolsOpen = true");
-  for (let tab = 0; tab < 4; ++tab) {
+  for (let tab = 0; tab < 5; ++tab) {
     await evalOn(app, `devToolsPanel.currentTab = ${tab}`);
     await nothingPastTheEdge(app, `developer tools tab ${tab}`);
   }

@@ -91,6 +91,8 @@ if(CHAT_UI_QML_DEVTOOLS)
             src/qml/ChatUi/SessionLogsView.qml
             src/qml/ChatUi/DevToolsPanel.qml
             src/qml/ChatUi/DeliveryNotice.qml
+            src/qml/ChatUi/AvailabilityNotice.qml
+            src/qml/ChatUi/DeliveryStateView.qml
             src/qml/ChatUi/UnknownNetworkDialog.qml
     )
 endif()

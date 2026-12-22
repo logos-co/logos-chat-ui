@@ -9,6 +9,7 @@
 #include <QVariant>
 #include <QVariantList>
 #include <functional>
+#include <utility>
 #include <optional>
 #include <string>
 
@@ -69,6 +70,8 @@ public:
         QString delivery_state{};
         QString detail{};
         bool delivery_adopted{};
+        QVariantMap send{};
+        QVariantMap receive{};
     };
     struct GroupMember {
         QString address{};
@@ -85,6 +88,11 @@ public:
     // The delivery state status() reports, and the node it is on.
     QString deliveryState = QStringLiteral("initialising");
     bool deliveryAdopted = false;
+    // Whether delivery can send and receive, as status() reports it.
+    QVariantMap send;
+    QVariantMap receive;
+    // How many times status was asked for asynchronously.
+    int statusReads = 0;
     // The address init settles on.
     QString address = QStringLiteral("fake-account-address-0123456789abcdef");
     QString logPath;
@@ -140,6 +148,19 @@ public:
             handler({QStringLiteral("offline"), QString(), deliveryAdopted});
     }
 
+    // Reports that sending is off for `reason`, or on without one.
+    void reportSending(const QString& reason, const QVariantMap& budget = {})
+    {
+        send = {{QStringLiteral("available"), reason.isEmpty()}};
+        if (!reason.isEmpty())
+            send.insert(QStringLiteral("reason"), reason);
+        if (!budget.isEmpty())
+            send.insert(QStringLiteral("budget"), budget);
+        receive = {{QStringLiteral("available"), true}};
+        emitEvent(QStringLiteral("delivery_state_changed"),
+                  {deliveryState, QString(), deliveryAdopted, send, receive});
+    }
+
     bool on(const QString& name, EventCallback cb)
     {
         m_handlers.insert(name, std::move(cb));
@@ -172,7 +193,14 @@ public:
             whileListingConversations();
         return conversations;
     }
-    Status status(logos::CallError* = nullptr) { return {0, deliveryState, QString(), deliveryAdopted}; }
+    Status status(logos::CallError* = nullptr) { return {0, deliveryState, QString(), deliveryAdopted, send, receive}; }
+    void statusAsyncResult(std::function<void(logos::AsyncResult<Status>)> callback, Timeout = Timeout())
+    {
+        ++statusReads;
+        logos::AsyncResult<Status> answer;
+        answer.value = status();
+        callback(answer);
+    }
     void healthAsyncResult(std::function<void(logos::AsyncResult<bool>)>, Timeout = Timeout()) {}
     QList<Message> get_messages(const QString&, logos::CallError* = nullptr)
     {
@@ -256,6 +284,85 @@ private:
     bool m_initialised = false;
 };
 
+class DeliveryModule {
+public:
+    // What rlnState answers, and how many times it was asked.
+    QVariantMap rlnState;
+    int rlnStateReads = 0;
+
+    void rlnStateAsyncResult(std::function<void(logos::AsyncResult<LogosResult>)> callback, Timeout = Timeout())
+    {
+        ++rlnStateReads;
+        logos::AsyncResult<LogosResult> answer;
+        answer.value = {true, rlnState, {}};
+        callback(answer);
+    }
+};
+
+// The intents contract as intents_module answers it, for one request at a time.
+class Intents {
+public:
+    // The reply to request; a call error instead when requestError is set.
+    QString ticket = QStringLiteral(R"({"ok":true,"handle":"h1","receipt":"r1"})");
+    std::string requestError;
+    // The reply to result.
+    QString outcome = QStringLiteral(R"({"ok":true,"state":"pending"})");
+    // The intent and parameters of each request.
+    QList<QPair<QString, QString>> requests;
+    // The handle and receipt of each result read.
+    QList<QPair<QString, QString>> resultReads;
+
+    void settle(const QString& handle, const QString& result)
+    {
+        outcome = QStringLiteral(R"({"ok":true,"state":"settled","result":%1})").arg(result);
+        for (const auto& handler : m_settled)
+            handler(handle);
+    }
+
+    void onSettled(std::function<void(const QString&)> handler) { m_settled.append(std::move(handler)); }
+    void requestAsyncResult(const QString& intent, const QString& params,
+                            std::function<void(logos::AsyncResult<QString>)> callback, Timeout = Timeout())
+    {
+        requests.append({intent, params});
+        logos::AsyncResult<QString> answer;
+        if (requestError.empty())
+            answer.value = ticket;
+        else
+            answer.error = {requestError, "the call failed"};
+        callback(answer);
+    }
+    void resultAsyncResult(const QString& handle, const QString& receipt,
+                           std::function<void(logos::AsyncResult<QString>)> callback, Timeout = Timeout())
+    {
+        resultReads.append({handle, receipt});
+        logos::AsyncResult<QString> answer;
+        answer.value = outcome;
+        callback(answer);
+    }
+
+private:
+    QList<std::function<void(const QString&)>> m_settled;
+};
+
+// What bind_intents hands out: a copy of it is still bound to the same module.
+class IntentsClient {
+public:
+    explicit IntentsClient(Intents& module) : m_module(module) {}
+
+    void onSettled(std::function<void(const QString&)> handler) { m_module.onSettled(std::move(handler)); }
+    template <typename... Args>
+    void requestAsyncResult(Args&&... args) { m_module.requestAsyncResult(std::forward<Args>(args)...); }
+    template <typename... Args>
+    void resultAsyncResult(Args&&... args) { m_module.resultAsyncResult(std::forward<Args>(args)...); }
+
+private:
+    Intents& m_module;
+};
+
 struct LogosModules {
     ChatModule chat_module;
+    DeliveryModule delivery_module;
+    Intents intents;
+
+    IntentsClient bind_intents(const QString&) { return IntentsClient(intents); }
 };
